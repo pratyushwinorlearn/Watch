@@ -1,0 +1,26 @@
+WATCH includes software distributed under the following upstream terms.
+
+.NET, WPF and Windows Forms — MIT
+https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT
+https://github.com/dotnet/wpf/blob/main/LICENSE.TXT
+https://github.com/dotnet/wpf/blob/main/THIRD-PARTY-NOTICES.TXT
+https://github.com/dotnet/winforms/blob/main/LICENSE.TXT
+https://github.com/dotnet/winforms/blob/main/THIRD-PARTY-NOTICES.TXT
+
+Microsoft.Data.Sqlite — MIT
+https://github.com/dotnet/efcore/blob/main/LICENSE.txt
+
+AngleSharp — MIT
+https://github.com/AngleSharp/AngleSharp/blob/main/LICENSE
+
+SQLitePCLRaw — Apache License 2.0
+https://github.com/ericsink/SQLitePCL.raw/blob/master/LICENSE.TXT
+https://www.apache.org/licenses/LICENSE-2.0
+
+SQLite — public domain
+https://sqlite.org/copyright.html
+
+The Microsoft Windows SDK .NET projection is distributed under the terms in the NuGet package.
+https://www.nuget.org/packages/Microsoft.Windows.SDK.NET.Ref/10.0.19041.57
+

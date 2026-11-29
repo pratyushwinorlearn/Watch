@@ -1,0 +1,6 @@
+WATCH source and binary distribution
+
+Copyright remains with the project owner. All rights reserved.
+This repository does not grant a general redistribution or commercial use license for WATCH.
+Third-party components are distributed under their respective licenses. See THIRD-PARTY-NOTICES.txt.
+

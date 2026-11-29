@@ -1,0 +1,27 @@
+WATCH 0.2.0
+Stop Checking. Start Watching.
+
+Run Watch.exe on Windows 11 x64. To install through Windows Installer, run
+the MSI. The MSI installs for the current user and adds a Start menu entry.
+The packages are unsigned. Windows may show a publisher or reputation warning.
+
+Press Ctrl+Shift+Alt+W. Drag around what you want to watch or click a
+window. Choose Watch this. The first observation establishes a baseline.
+Optional instructions include "tell me when this reaches 100%" and
+"tell me when an error occurs." The island and tray manage running watches.
+
+Open the dashboard from the tray to see history, configure preferences or
+use All Watches > Advanced watch for an explicit source and condition.
+
+Watches and history live in %LOCALAPPDATA%\WATCH. Uninstalling preserves
+them. Use History to clear observations. Export any configuration you want
+to keep before manually removing the WATCH data folder after exiting.
+
+Use Settings > Connect phone to configure ntfy or Telegram and send an
+explicit test. Configured phone destinations are applied to new selections
+when "Send WATCH alerts to my phone" is on.
+
+WATCH requires the computer to be awake to monitor. A supported accessibility
+source can update in the background. Pixel-based watches need the selected content
+to stay visible. Stop all watches in the tray ends monitoring immediately.
+

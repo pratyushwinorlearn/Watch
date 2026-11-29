@@ -1,0 +1,42 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="WATCH" Manufacturer="WATCH" Version="0.2.0"
+           UpgradeCode="17FE0E86-F3C6-4C85-AAB8-3DADFD4818DE" Scope="perUser">
+    <SummaryInformation Description="WATCH desktop monitoring" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of WATCH is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="WatchIcon" SourceFile="!(bindpath.assets)\Watch.ico" />
+    <Property Id="ARPPRODUCTICON" Value="WatchIcon" />
+    <Launch Condition="VersionNT64" Message="WATCH requires 64-bit Windows." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="WATCH">
+          <Component Id="ApplicationFiles" Guid="675713DD-C3FD-4A64-8607-391A95EB61E8">
+            <File Id="Executable" Source="!(bindpath.release)\Watch.exe" />
+            <File Source="!(bindpath.release)\LICENSE.txt" />
+            <File Source="!(bindpath.release)\THIRD-PARTY-NOTICES.txt" />
+            <File Source="!(bindpath.release)\START-HERE.txt" />
+            <RegistryValue Root="HKCU" Key="Software\WATCH\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
+            <RemoveRegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="WATCH" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenu" Guid="EDD9EE5A-3D32-46CD-B63B-6582B48FD55B">
+        <Shortcut Id="WatchShortcut" Name="WATCH" Description="WATCH desktop monitoring" Target="[#Executable]"
+                  WorkingDirectory="INSTALLFOLDER" Icon="WatchIcon">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="WATCH.Desktop.Monitor" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="Software\WATCH\Installer" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <Feature Id="WATCH" Title="WATCH" Level="1">
+      <ComponentRef Id="ApplicationFiles" />
+      <ComponentRef Id="StartMenu" />
+    </Feature>
+  </Package>
+</Wix>
+

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <WindowsSdkPackageVersion>10.0.19041.57</WindowsSdkPackageVersion>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Watch</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationManifest>watch.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Watch.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Watch.Core/Watch.Core.csproj" />
+    <Resource Include="Assets/Watch.ico" />
+  </ItemGroup>
+</Project>
+

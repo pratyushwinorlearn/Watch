@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Watch.Core/Watch.Core.csproj" />
+    <Project Path="src/Watch.Desktop/Watch.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Watch.Tests/Watch.Tests.csproj" />
+  </Folder>
+</Solution>
