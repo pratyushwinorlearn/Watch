@@ -12,40 +12,18 @@ namespace Watch.Desktop;
 internal static class Native
 {
     public const string AppId = "WATCH.Desktop.Monitor";
+    private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string LauncherValue = "WATCH Shortcut Launcher";
     private const int NoActivate = 0x0010;
     private const int NoResize = 0x0001;
     private const int NoMove = 0x0002;
     private const int NoZOrder = 0x0004;
-
-    public static bool Glass(nint window, bool dark, bool enabled)
-    {
-        TitleTheme(window, dark, caption: false);
-        var round = 2;
-        _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
-        var backdrop = enabled && Transparency ? 3 : 1;
-        var frame = new Margins { Left = backdrop == 3 ? -1 : 0 };
-        if (DwmExtendFrameIntoClientArea(window, ref frame) != 0) return false;
-        return DwmSetWindowAttribute(window, 38, ref backdrop, sizeof(int)) == 0 && backdrop == 3;
-    }
 
     public static bool Transparency => !SystemParameters.HighContrast &&
         !Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1), 0);
 
     public static bool SystemDark => Equals(Registry.GetValue(
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1), 0);
-
-    public static void TitleTheme(nint window, bool dark, bool caption = true)
-    {
-        var immersive = dark && !SystemParameters.HighContrast ? 1 : 0;
-        _ = DwmSetWindowAttribute(window, 20, ref immersive, sizeof(int));
-        if (!caption || SystemParameters.HighContrast) return;
-        var background = dark ? 0x001B1B1B : 0x00F7F7F7;
-        var foreground = dark ? 0x00F5F5F5 : 0x00101010;
-        var border = dark ? 0x00333333 : 0x00DFDFDF;
-        _ = DwmSetWindowAttribute(window, 34, ref border, sizeof(int));
-        _ = DwmSetWindowAttribute(window, 35, ref background, sizeof(int));
-        _ = DwmSetWindowAttribute(window, 36, ref foreground, sizeof(int));
-    }
 
     public static void Position(nint window, int left, int top) =>
         SetWindowPos(window, 0, left, top, 0, 0, NoActivate | NoResize | NoZOrder);
@@ -109,43 +87,76 @@ internal static class Native
 
     public static void SetStartup(bool enabled)
     {
-        using var run = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+        using var run = Registry.CurrentUser.CreateSubKey(StartupKey);
         if (enabled) run.SetValue("WATCH", $"\"{Environment.ProcessPath}\" --tray");
         else run.DeleteValue("WATCH", false);
     }
 
     public static bool StartupEnabled()
     {
-        using var run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
+        using var run = Registry.CurrentUser.OpenSubKey(StartupKey);
         return run?.GetValue("WATCH") is string value && value == $"\"{Environment.ProcessPath}\" --tray";
     }
 
     public static bool Hotkey(nint window, int id, string binding)
     {
+        return TryHotkey(binding, out var modifiers, out var key) &&
+            RegisterHotKey(window, id, modifiers | 0x4000, (uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey(key));
+    }
+
+    public static bool LauncherEnabled()
+    {
+        using var run = Registry.CurrentUser.OpenSubKey(StartupKey);
+        return run?.GetValue(LauncherValue) is string command &&
+            command.StartsWith($"\"{Environment.ProcessPath}\" {ShortcutLauncher.Mode} ", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static void SetLauncherStartup(bool enabled, string binding)
+    {
+        using var run = Registry.CurrentUser.CreateSubKey(StartupKey);
+        if (!enabled) { run.DeleteValue(LauncherValue, false); return; }
+        if (!TryHotkey(binding, out _, out _)) throw new ArgumentException("Enter a shortcut such as Ctrl+Shift+W.");
+        var command = $"\"{Environment.ProcessPath}\" {ShortcutLauncher.Mode} --binding \"{binding}\"";
+        if (command.Length > 260) throw new ArgumentException("Move WATCH to a shorter folder path before enabling the launcher.");
+        run.SetValue(LauncherValue, command);
+    }
+
+    public static bool ValidHotkey(string binding) => TryHotkey(binding, out _, out _);
+
+    private static bool TryHotkey(string binding, out uint flags, out System.Windows.Input.Key key)
+    {
+        flags = 0;
+        key = System.Windows.Input.Key.None;
+        if (binding.Length > 32 || binding.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not ('+' or ' '))) return false;
         var parts = binding.Split('+', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2 || !Enum.TryParse<System.Windows.Input.Key>(parts[^1], true, out var key)
+        if (parts.Length < 2 || !Enum.TryParse<System.Windows.Input.Key>(parts[^1], true, out key)
             || (key is < System.Windows.Input.Key.A or > System.Windows.Input.Key.Z &&
-                key is < System.Windows.Input.Key.F1 or > System.Windows.Input.Key.F12)) return false;
-        uint flags = 0;
+                key is < System.Windows.Input.Key.F1 or > System.Windows.Input.Key.F11)) return false;
         foreach (var part in parts[..^1])
         {
             var flag = part.ToUpperInvariant() switch { "ALT" => 1u, "CTRL" => 2u, "SHIFT" => 4u, _ => 0u };
             if (flag == 0 || (flags & flag) != 0) return false;
             flags |= flag;
         }
-        if ((flags & 3) == 0) return false;
-        return RegisterHotKey(window, id, flags | 0x4000, (uint)System.Windows.Input.KeyInterop.VirtualKeyFromKey(key));
+        return (flags & 3) != 0;
     }
 
     public static void Toast(WatchEvent evt, bool register)
     {
-        if (register) RegisterNotificationShortcut();
+        if (register)
+        {
+            RegisterNotificationShortcut();
+            using var protocol = Registry.CurrentUser.CreateSubKey(@"Software\Classes\watch-open");
+            protocol.SetValue("", "URL:WATCH source");
+            protocol.SetValue("URL Protocol", "");
+            using var command = protocol.CreateSubKey(@"shell\open\command");
+            command.SetValue("", $"\"{Environment.ProcessPath}\" --open-watch \"%1\"");
+        }
         var notifier = ToastNotificationManager.CreateToastNotifier(AppId);
         if (notifier.Setting != NotificationSetting.Enabled)
             throw new SourceException("Windows notifications are disabled for WATCH.", unavailable: false);
         var document = new XmlDocument();
-        var open = evt.Source is SourceKind.Website or SourceKind.Api or SourceKind.GitHub or SourceKind.Screen &&
-            Uri.TryCreate(evt.Link, UriKind.Absolute, out var uri) && uri.Scheme == "https" && uri.UserInfo.Length == 0;
+        var open = evt.WatchId != Guid.Empty && (evt.Link is not null || evt.Source is SourceKind.BrowserTab or SourceKind.Screen or SourceKind.Folder);
         document.LoadXml(open
             ? """<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual><actions><action content="Open source" activationType="protocol" arguments=""/></actions></toast>"""
             : """<toast><visual><binding template="ToastGeneric"><text/><text/></binding></visual></toast>""");
@@ -153,7 +164,7 @@ internal static class Native
         text[0].InnerText = SourceSafety.Clip(evt.Title ?? evt.Name, 100);
         text[1].InnerText = SourceSafety.Clip((evt.Title is null ? "" : evt.Name + "\n") + evt.Summary + (evt.Current is null ? "" : "\n" + evt.Current) +
             "\n" + evt.Time.ToLocalTime().ToString("g"), 450);
-        if (open) document.GetElementsByTagName("action")[0].Attributes.GetNamedItem("arguments").NodeValue = evt.Link!;
+        if (open) document.GetElementsByTagName("action")[0].Attributes.GetNamedItem("arguments").NodeValue = $"watch-open://source/{evt.WatchId:D}";
         var notification = new ToastNotification(document) { Tag = evt.Id.ToString("N")[..16], Group = "watch" };
         notifier.Show(notification);
     }
@@ -190,7 +201,6 @@ internal static class Native
         finally { Marshal.ReleaseComObject(link); }
     }
 
-    [StructLayout(LayoutKind.Sequential)] private struct Margins { public int Left, Right, Top, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential, Pack = 4)] private struct PropertyKey { public Guid Format; public uint Id; }
     [StructLayout(LayoutKind.Explicit, Size = 24)]
@@ -219,8 +229,6 @@ internal static class Native
     }
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SetCurrentProcessExplicitAppUserModelID(string id);
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
-    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(nint window, ref Margins margins);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint insert, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(nint window, uint affinity);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

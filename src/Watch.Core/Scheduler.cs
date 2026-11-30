@@ -113,7 +113,8 @@ public sealed class Scheduler : IAsyncDisposable
                     (entry.Status.Pending && entry.Status.Current?.Identity == observation.Identity ? entry.Status.Previous : entry.Status.Current)?.Text,
                     observation.Text, observation.Link, entry.Config.Priority, observation.EventTitle, observation.Tone)
                 : null;
-            var quick = entry.Config.Source is { Kind: SourceKind.Screen, Mode: QuickRequest.SourceMode };
+            var quick = entry.Config.Source.Kind == SourceKind.BrowserTab ||
+                entry.Config.Source is { Kind: SourceKind.Screen, Mode: QuickRequest.SourceMode };
             var unchanged = entry.Status.Current?.Identity == observation.Identity && entry.Status.Current?.Text == observation.Text;
             HistoryItem? row = quick && !triggered && unchanged && entry.Status.Error is null
                 ? null : History(entry, now, evt is null ? "Check" : "Trigger", evt?.Summary ?? "Check succeeded", observation.Text);

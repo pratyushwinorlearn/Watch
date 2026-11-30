@@ -63,13 +63,14 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public bool Dark { get; } = dark;
     public bool HighContrast { get; } = highContrast;
     public Brush Canvas { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#151515" : "#FFFFFF");
-    public Brush Rail { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#1B1B1B" : "#F7F7F6");
+    public Brush Rail { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#13D7F2FC" : "#30FFFFFF");
+    public Brush Inset { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#36242E34" : "#59FFFFFF");
     public Brush Panel { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#202020" : "#FAFAF9");
     public Brush Ink { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#F5F5F5" : "#101010");
-    public Brush Muted { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#AAAAAA" : "#5E5E5C");
-    public Brush Line { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#333333" : "#E7E7E4");
-    public Brush StrongLine { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#565656" : "#CECECA");
-    public Brush Hover { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#2C2C2C" : "#EDEDEB");
+    public Brush Muted { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#CAD3D7" : "#485359");
+    public Brush Line { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#35E6F7FF" : "#2E233A43");
+    public Brush StrongLine { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#68DCEDF2" : "#5F384E56");
+    public Brush Hover { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#29E6F7FF" : "#80FFFFFF");
     public Brush Success { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#22C55E" : "#16783A");
     public Brush Failure { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#EF4444" : "#B42324");
     public static FontFamily Font { get; } = new("Segoe UI Variable Text, Segoe UI");
@@ -94,6 +95,8 @@ internal sealed class Ui(bool dark, bool highContrast = false)
             "plug" => "M8,3 V8 M16,3 V8 M6,8 H18 V12 A6,6 0 0 1 6,12 Z M12,18 V22",
             "settings" => "M10,3 H14 L15,6 L18,7 L21,9 V15 L18,17 L15,18 L14,21 H10 L9,18 L6,17 L3,15 V9 L6,7 L9,6 Z M15,12 A3,3 0 1 1 9,12 A3,3 0 1 1 15,12",
             "plus" => "M12,4 V20 M4,12 H20",
+            "phone" => "M7,2 H17 V22 H7 Z M10,18 H14",
+            "refresh" => "M20,11 A8,8 0 1 0 18,17 M20,5 V11 H14",
             "pause" => "M9,5 V19 M15,5 V19",
             "stop" => "M6,6 H18 V18 H6 Z",
             "play" => "M8,4 L20,12 L8,20 Z",
@@ -103,6 +106,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
             "right" => "M9,5 L16,12 L9,19",
             "down" => "M5,9 L12,16 L19,9",
             "close" => "M6,6 L18,18 M18,6 L6,18",
+            "minimize" => "M5,15 H19",
             "file" => "M6,3 H15 L20,8 V21 H6 Z M14,3 V9 H20 M9,13 H17 M9,16 H17",
             "globe" => "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 H21 M12,3 C7,8 7,16 12,21 C17,16 17,8 12,3",
             "display" => "M3,4 H21 V17 H3 Z M8,21 H16 M12,17 V21",
@@ -130,7 +134,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
         var button = new Button
         {
             FontFamily = Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = foreground,
-            Background = primary ? Ink : selected ? Hover : ghost ? Brushes.Transparent : Canvas,
+            Background = primary ? Ink : selected ? Hover : ghost ? Brushes.Transparent : Inset,
             BorderBrush = primary || selected || ghost ? Brushes.Transparent : StrongLine,
             BorderThickness = new Thickness(1), Padding = new Thickness(onlyIcon ? 7 : 12, 6, onlyIcon ? 7 : 12, 6),
             MinHeight = 34, Cursor = Cursors.Hand,
@@ -156,7 +160,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
         frame.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         frame.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetBinding(FrameworkElement.MarginProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         presenter.SetBinding(FrameworkElement.HorizontalAlignmentProperty, new System.Windows.Data.Binding("HorizontalContentAlignment") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
@@ -180,7 +184,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public TextBox Input(string label, string text = "")
     {
         var field = new TextBox { Text = text, Padding = new(10, 6, 10, 6), MinHeight = 34,
-            FontFamily = Font, FontSize = 13, Background = Canvas, Foreground = Ink, CaretBrush = Ink,
+            FontFamily = Font, FontSize = 13, Background = Inset, Foreground = Ink, CaretBrush = Ink,
             BorderBrush = StrongLine, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(field, label);
         return field;
@@ -189,7 +193,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public PasswordBox Password(string label)
     {
         var field = new PasswordBox { Padding = new(10, 6, 10, 6), MinHeight = 34, FontFamily = Font, FontSize = 13,
-            Background = Canvas, Foreground = Ink, CaretBrush = Ink, BorderBrush = StrongLine };
+            Background = Inset, Foreground = Ink, CaretBrush = Ink, BorderBrush = StrongLine };
         AutomationProperties.SetName(field, label);
         return field;
     }
@@ -239,7 +243,49 @@ internal sealed class Ui(bool dark, bool highContrast = false)
 
     public Border Divider(double top = 0, double bottom = 0) => new() { Height = 1, Background = Line, Margin = Gap(0, top, 0, bottom) };
     public static StackPanel Horizontal(double space = 0) => new() { Orientation = Orientation.Horizontal, Margin = Gap(0, space, 0, space) };
-    public static ScrollViewer Scroll(UIElement content) => new() { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private static readonly ControlTemplate ScrollTemplate = (ControlTemplate)XamlReader.Parse("""
+        <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="{x:Type ScrollBar}">
+          <Grid Background="Transparent">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False">
+                  <RepeatButton.Template><ControlTemplate TargetType="{x:Type RepeatButton}"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                </RepeatButton>
+              </Track.DecreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Focusable="False">
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="{x:Type Thumb}">
+                      <Border Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ScrollBar}}"
+                              CornerRadius="3" Margin="1,0,1,0" />
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False">
+                  <RepeatButton.Template><ControlTemplate TargetType="{x:Type RepeatButton}"><Border Background="Transparent" /></ControlTemplate></RepeatButton.Template>
+                </RepeatButton>
+              </Track.IncreaseRepeatButton>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+        """);
+
+    public static ScrollViewer Scroll(UIElement content)
+    {
+        var viewer = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        if (Application.Current is WatchApp app && !app.Palette.HighContrast)
+        {
+            var style = new Style(typeof(ScrollBar));
+            style.Setters.Add(new Setter(FrameworkElement.WidthProperty, 9d));
+            style.Setters.Add(new Setter(Control.ForegroundProperty, app.Palette.StrongLine));
+            style.Setters.Add(new Setter(Control.TemplateProperty, ScrollTemplate));
+            viewer.Resources[typeof(ScrollBar)] = style;
+        }
+        return viewer;
+    }
     public static void Add(Panel panel, UIElement element, double left = 0, double top = 0, double right = 0, double bottom = 0)
     {
         if (element is FrameworkElement view) view.Margin = Gap(left, top, right, bottom);

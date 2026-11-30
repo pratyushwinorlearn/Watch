@@ -13,6 +13,12 @@
   <ItemGroup>
     <ProjectReference Include="../Watch.Core/Watch.Core.csproj" />
     <Resource Include="Assets/Watch.ico" />
+    <Content Include="../../browser-extension/*">
+      <Link>browser-extension/%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+    </Content>
   </ItemGroup>
 </Project>
 

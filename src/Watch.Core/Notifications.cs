@@ -19,6 +19,9 @@ public sealed record NotificationSettings(
 
     public bool Allows(Channel channel, DateTimeOffset local) => Enabled.HasFlag(channel) && !IsQuiet(local) &&
         (PhoneAlerts || channel is not (Channel.Ntfy or Channel.Telegram));
+
+    public Channel WatchChannels() => Channel.Island | Channel.Windows | (Enabled & Channel.Sound) |
+        (PhoneAlerts ? Enabled & (Channel.Ntfy | Channel.Telegram) : Channel.None);
 }
 
 public interface IDesktopNotifications
@@ -99,7 +102,7 @@ public sealed class NotificationDispatcher(WatchStore store, HttpClient http, IS
             return await desktop.Send(channel, evt, token);
 
         var title = preferences.ShareNames || evt.Kind == "Test" ? SourceSafety.PublicValue(evt.Name) : "WATCH";
-        var text = evt.Kind == "Test" ? evt.Summary : "A watch condition was satisfied.";
+        var text = evt.Kind == "Test" ? evt.Summary : SourceSafety.PublicValue(evt.Title ?? "Watch changed");
         text += "\n" + evt.Time.ToLocalTime().ToString("g");
         if (preferences.ShareValues && evt.Current is not null)
             text += "\n" + SourceSafety.PublicValue(evt.Previous) + " → " + SourceSafety.PublicValue(evt.Current);

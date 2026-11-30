@@ -25,6 +25,9 @@ foreach ($file in 'Watch.exe', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'START-
     if (!(Test-Path (Join-Path $stage $file) -PathType Leaf)) { throw "Missing release file $file." }
     Copy-Item (Join-Path $stage $file) $portable -Force
 }
+$extension = Join-Path $stage 'browser-extension'
+if (!(Test-Path (Join-Path $extension 'manifest.json') -PathType Leaf)) { throw 'Missing the WATCH browser extension.' }
+Copy-Item -LiteralPath $extension -Destination $portable -Recurse -Force
 $zip = Join-Path $artifacts "WATCH-$version-win-x64-portable.zip"
 Compress-Archive -LiteralPath $portable -DestinationPath $zip -Force
 

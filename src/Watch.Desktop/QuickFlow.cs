@@ -12,7 +12,7 @@ internal sealed partial class WatchApp
 
     public async Task SelectQuick()
     {
-        if (exiting || locked || selecting || picker is not null || quickToolbar is not null) return;
+        if (exiting || locked || picker is not null || quickToolbar is not null) return;
         using var cancellation = new CancellationTokenSource();
         selectionCancellation = cancellation;
         try
@@ -57,13 +57,7 @@ internal sealed partial class WatchApp
         var target = DesktopTargets.Describe(picked.Window);
         var name = source.Kind == SourceKind.Folder ? new DirectoryInfo(source.Target).Name : DesktopTargets.Label(target);
         if (string.IsNullOrWhiteSpace(name)) name = "Selected content";
-        var preferences = NotificationPreferences;
-        var external = preferences.PhoneAlerts ? preferences.Enabled & (Channel.Ntfy | Channel.Telegram) : Channel.None;
-        var channels = (preferences.Enabled & (Channel.Island | Channel.Windows | Channel.Sound)) | external;
-        var interval = source.Kind == SourceKind.Folder ? 6 : request.Cadence;
-        var config = new WatchConfig(Guid.NewGuid(), SourceSafety.Clip(name, 100), source, request.Rule,
-            IntervalSeconds: interval, Channels: channels, CooldownSeconds: request.Intent == QuickIntent.Meaningful ? 18 : 0,
-            Created: DateTimeOffset.UtcNow).Validate();
+        var config = NewWatch(name, source, request);
         Observation? baseline = null;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromMilliseconds(1800));
@@ -84,7 +78,8 @@ internal sealed partial class WatchApp
     }
 
     public bool CanOpen(WatchEntry entry) =>
-        Dashboard.CanOpen(entry.Config.Source.Kind) || QuickSources.Read(entry.Config.Source)?.Window is not null;
+        entry.Config.Source.Kind is not (SourceKind.Screen or SourceKind.System or SourceKind.Process) ||
+        QuickSources.Read(entry.Config.Source)?.Window is not null;
 
     private bool OpenSelected(WatchEntry entry)
     {

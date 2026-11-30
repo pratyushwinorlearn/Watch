@@ -1,27 +1,24 @@
-WATCH 0.2.0
-Stop Checking. Start Watching.
+WATCH 0.4.0
 
-Run Watch.exe on Windows 11 x64. To install through Windows Installer, run
-the MSI. The MSI installs for the current user and adds a Start menu entry.
-The packages are unsigned. Windows may show a publisher or reputation warning.
+Run Watch.exe on Windows 11 x64 and choose Add Watch. Select one or more
+applications or connected browser tabs, then choose Start Watching.
+Ctrl+Shift+W opens the selector. Optional region selection is available
+from the same picker.
 
-Press Ctrl+Shift+Alt+W. Drag around what you want to watch or click a
-window. Choose Watch this. The first observation establishes a baseline.
-Optional instructions include "tell me when this reaches 100%" and
-"tell me when an error occurs." The island and tray manage running watches.
+In Settings, enable Keep shortcut available after Exit to let Ctrl+Shift+W
+open the picker after you quit WATCH from the tray. The launcher starts
+at Windows sign-in. Glass follows the Windows transparency setting.
 
-Open the dashboard from the tray to see history, configure preferences or
-use All Watches > Advanced watch for an explicit source and condition.
+Connect Chrome or Edge under Settings > Connect Browser. Register the
+local connection. In chrome://extensions or edge://extensions, use
+Developer mode > Load unpacked and choose the browser-extension folder
+included with this release. Allow site access in the WATCH extension
+popup for the tabs you select. Exit older WATCH instances before launch.
 
-Watches and history live in %LOCALAPPDATA%\WATCH. Uninstalling preserves
-them. Use History to clear observations. Export any configuration you want
-to keep before manually removing the WATCH data folder after exiting.
+Use Connect Phone to configure a private ntfy topic or Telegram once.
+Provider publishing success is separate from arrival on a phone.
 
-Use Settings > Connect phone to configure ntfy or Telegram and send an
-explicit test. Configured phone destinations are applied to new selections
-when "Send WATCH alerts to my phone" is on.
-
-WATCH requires the computer to be awake to monitor. A supported accessibility
-source can update in the background. Pixel-based watches need the selected content
-to stay visible. Stop all watches in the tray ends monitoring immediately.
+The MSI installs for the current user. The executable and MSI are unsigned.
+Windows may show a reputation or publisher warning. The MSI keeps your
+history and preferences under %LOCALAPPDATA%\WATCH when uninstalled.
 

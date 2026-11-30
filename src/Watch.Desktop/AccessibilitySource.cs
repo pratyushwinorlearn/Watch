@@ -86,8 +86,9 @@ internal static class DesktopProbe
                                 text.Add($"{percent:0.##}%");
                             }
                         }
-                        if (type == ControlType.Text || type == ControlType.Hyperlink || type == ControlType.Button ||
-                            type == ControlType.ListItem || type == ControlType.StatusBar || type == ControlType.HeaderItem)
+                        if (target.Kind != TargetKind.Terminal &&
+                            (type == ControlType.Text || type == ControlType.Hyperlink || type == ControlType.Button ||
+                             type == ControlType.ListItem || type == ControlType.StatusBar || type == ControlType.HeaderItem))
                         {
                             var name = current.Name;
                             if (!string.IsNullOrWhiteSpace(name)) text.Add(SourceSafety.Clip(name, 400));

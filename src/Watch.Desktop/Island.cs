@@ -9,7 +9,7 @@ namespace Watch.Desktop;
 internal sealed class Island : Window
 {
     private readonly WatchApp app;
-    private readonly Border frame = new() { BorderThickness = new Thickness(1) };
+    private readonly Border frame = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14) };
     private readonly StackPanel surface = new();
     private readonly ContentControl summary = new();
     private readonly StackPanel body = new();
@@ -21,7 +21,6 @@ internal sealed class Island : Window
     private DateTimeOffset startedUntil;
     private int grouped;
     private bool expanded;
-    private bool glass;
     private bool dragging;
     private Point? dragStart;
     private DateTimeOffset collapseAt;
@@ -40,6 +39,7 @@ internal sealed class Island : Window
         Height = 42;
         MinWidth = 148;
         WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         ShowInTaskbar = app.IsolatedProfile;
@@ -100,21 +100,14 @@ internal sealed class Island : Window
 
     private void ApplyMaterial()
     {
-        glass = Native.Glass(Handle, Ui.Dark, app.Preferences.Glass);
-        if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget is { } composition)
-            composition.BackgroundColor = glass ? Colors.Transparent : Ui.Dark ? Color.FromRgb(25, 25, 25) : Colors.WhiteSmoke;
-        var tint = (byte)Math.Round(Math.Clamp(app.Preferences.Tint, .15, .75) * 255);
-        var value = Ui.Dark ? (byte)16 : (byte)255;
-        frame.Background = glass ? new SolidColorBrush(Color.FromArgb(tint, value, value, value)) : Ui.Panel;
-        frame.BorderBrush = glass
-            ? new SolidColorBrush(Ui.Dark ? Color.FromArgb(65, 255, 255, 255) : Color.FromArgb(35, 0, 0, 0))
-            : Ui.Line;
+        var tint = (byte)Math.Round(170 + Math.Clamp(app.Preferences.Tint, .15, .75) * 68);
+        GlassSurface.Apply(frame, Ui, app.Preferences.Glass, tint);
     }
 
     public void ApplyVisibility()
     {
         var screen = currentScreen ?? SelectScreen();
-        if (!app.IslandAllowed || (app.Preferences.HideFullscreen && Native.IsFullScreen(screen, Handle, app.DashboardHandle)))
+        if (!app.IslandAllowed || (app.Preferences.HideFullscreen && Native.IsFullScreen(screen, Handle, app.MainHandle)))
         {
             if (IsVisible) Hide();
             return;
@@ -187,7 +180,7 @@ internal sealed class Island : Window
         var active = app.Entries.Count(item => item.Status.Enabled);
         var scans = app.Entries.Count(item => item.Config.Source.Kind == SourceKind.Screen && item.Status.Enabled);
         var label = current is not null ? "Watch alert" : startedWatch is not null ? "Watching " + startedWatch :
-            active == 0 ? "Select to watch" : $"{active} active" + (scans > 0 ? $" · {scans} visual" : "");
+            active == 0 ? "Add a watch" : $"{active} watching";
         var signature = label + "/" + expanded;
         if (headerKey != signature)
         {
@@ -288,8 +281,11 @@ internal sealed class Island : Window
             return;
         }
         var top = Ui.Horizontal();
-        Ui.Add(top, Ui.Button("Select to watch", () => _ = app.SelectQuick(), "plus", primary: true), 0, 0, 7);
-        Ui.Add(top, Ui.Button("Dashboard", () => app.ShowDashboard(), "upRight", ghost: true), 0, 0, 2);
+        Ui.Add(top, Ui.Button("Add Watch", () => app.AddWatch(), "plus", primary: true), 0, 0, 7);
+        var canPause = app.Entries.Any(item => item.Status.Enabled);
+        if (canPause || app.Entries.Any(item => item.Status.State == WatchState.Paused))
+            Ui.Add(top, Ui.Button(canPause ? "Pause All" : "Resume All", () =>
+            { app.PauseAll(canPause); BuildBody(); Resize(false); }, canPause ? "pause" : "play", ghost: true), 0, 0, 2);
         if (app.Entries.Any(item => item.Status.Enabled || item.Status.State == WatchState.Paused))
             top.Children.Add(Ui.Button("Stop all", () => app.StopWatch(null), ghost: true));
         content.Children.Add(top);
@@ -305,15 +301,14 @@ internal sealed class Island : Window
             row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             var details = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             details.Children.Add(Ui.Text(entry.Config.Name, 13, bold: true));
-            var status = entry.Status.Error ?? (entry.Status.State == WatchState.Active ? "Watching" : Ui.State(entry.Status.State));
-            details.Children.Add(Ui.Text(status, 11, Ui.StateColor(entry.Status.State)));
+            details.Children.Add(Ui.Text(CompactWindow.WatchLabel(entry), 11,
+                entry.Status.State == WatchState.Error ? Ui.Failure : Ui.Muted));
             if (entry.Config.Source.Kind == SourceKind.Training && entry.Config.Source.Mode == "Progress" && entry.Status.Current?.Number is { } progress)
                 details.Children.Add(new ProgressBar { Height = 2, Foreground = Ui.Ink, Maximum = 100, Value = progress, Margin = Ui.Gap(0, 4, 16) });
             var description = new DockPanel { LastChildFill = true };
             var source = QuickSources.Read(entry.Config.Source);
-            var image = source?.Window is { } target ? DesktopTargets.Icon(target) : null;
-            FrameworkElement icon = image is null ? Ui.Icon(Ui.IconFor(entry.Config.Source.Kind), 17, Ui.Muted)
-                : new Image { Width = 18, Height = 18, Source = image, VerticalAlignment = VerticalAlignment.Center };
+            var browser = BrowserTabTarget.From(entry.Config.Source);
+            var icon = CompactWindow.IconFor(Ui, source?.Window ?? CompactWindow.AppForBrowser(browser?.Browser), browser is not null);
             DockPanel.SetDock(icon, Dock.Left);
             Ui.Add(description, icon, 0, 0, 9);
             description.Children.Add(details);
@@ -330,7 +325,15 @@ internal sealed class Island : Window
             content.Children.Add(row);
         }
         var more = app.Entries.Count(item => item.Status.Enabled || item.Status.State == WatchState.Paused) - entries.Length;
-        if (more > 0) Ui.Add(content, Ui.Button($"See {more} more", () => app.ShowDashboard("All Watches"), ghost: true), 0, 5);
+        if (more > 0) Ui.Add(content, Ui.Button($"See {more} more", () => app.ShowMain(), ghost: true), 0, 5);
+        if (app.Store.Notifications(1).FirstOrDefault() is { } latest)
+        {
+            Ui.Add(content, Ui.Divider(), 0, 7, 0, 5);
+            var line = Ui.Button($"{latest.Event.Title ?? latest.Event.Name} · {Ui.Time(latest.Event.Time, "t")}",
+                () => app.ShowMain("History"), "bell", ghost: true);
+            line.HorizontalContentAlignment = HorizontalAlignment.Left;
+            content.Children.Add(line);
+        }
     }
 
     private void SetExpanded(bool state)

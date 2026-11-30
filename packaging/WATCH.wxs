@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="WATCH" Manufacturer="WATCH" Version="0.2.0"
+  <Package Name="WATCH" Manufacturer="WATCH" Version="0.4.0"
            UpgradeCode="17FE0E86-F3C6-4C85-AAB8-3DADFD4818DE" Scope="perUser">
     <SummaryInformation Description="WATCH desktop monitoring" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of WATCH is already installed." />
@@ -18,7 +18,18 @@
             <File Source="!(bindpath.release)\START-HERE.txt" />
             <RegistryValue Root="HKCU" Key="Software\WATCH\Installer" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
             <RemoveRegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="WATCH" />
+            <RemoveRegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="WATCH Shortcut Launcher" />
           </Component>
+          <Directory Id="BrowserExtension" Name="browser-extension">
+            <Component Id="ExtensionFiles" Guid="F0BCD663-C397-448E-AA65-D2AEB46149D6">
+              <File Source="!(bindpath.release)\browser-extension\manifest.json" />
+              <File Source="!(bindpath.release)\browser-extension\worker.js" />
+              <File Source="!(bindpath.release)\browser-extension\popup.html" />
+              <File Source="!(bindpath.release)\browser-extension\popup.css" />
+              <File Source="!(bindpath.release)\browser-extension\popup.js" />
+              <RegistryValue Root="HKCU" Key="Software\WATCH\Installer" Name="ExtensionFiles" Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -36,6 +47,7 @@
     <Feature Id="WATCH" Title="WATCH" Level="1">
       <ComponentRef Id="ApplicationFiles" />
       <ComponentRef Id="StartMenu" />
+      <ComponentRef Id="ExtensionFiles" />
     </Feature>
   </Package>
 </Wix>

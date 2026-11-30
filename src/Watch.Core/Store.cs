@@ -26,7 +26,11 @@ public sealed class WatchStore
             using var version = Command(db, null, "PRAGMA user_version");
             var number = Convert.ToInt32(version.ExecuteScalar());
             if (number > 1) throw new InvalidDataException("This WATCH database needs a newer version.");
-            if (number == 1) return;
+            if (number == 1)
+            {
+                Execute(db, null, "CREATE INDEX IF NOT EXISTS history_event ON history(json_extract(row,'$.eventId'))");
+                return;
+            }
             Execute(db, null, "PRAGMA journal_mode=WAL");
             using var transaction = db.BeginTransaction();
             Execute(db, transaction, """
@@ -34,6 +38,7 @@ public sealed class WatchStore
                 CREATE TABLE history(id INTEGER PRIMARY KEY, watch TEXT NOT NULL, time INTEGER NOT NULL, row TEXT NOT NULL);
                 CREATE INDEX history_watch ON history(watch,id DESC);
                 CREATE INDEX history_time ON history(time);
+                CREATE INDEX history_event ON history(json_extract(row,'$.eventId'));
                 CREATE TABLE outbox(event TEXT NOT NULL, channel INTEGER NOT NULL, due INTEGER NOT NULL, row TEXT NOT NULL, PRIMARY KEY(event,channel));
                 CREATE INDEX outbox_due ON outbox(due);
                 CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -53,6 +58,16 @@ public sealed class WatchStore
     });
 
     public WatchEntry? Get(Guid id) => Read(db => Get(db, null, id));
+
+    public void SaveNew(IEnumerable<WatchConfig> configurations)
+    {
+        var items = configurations.Select(config => config.Validate()).ToArray();
+        Write((db, tx) =>
+        {
+            foreach (var config in items)
+                Save(db, tx, config, new WatchStatus(Version: 1));
+        });
+    }
 
     public void Save(WatchConfig config, Observation? baseline = null)
     {
@@ -149,10 +164,14 @@ public sealed class WatchStore
                 ("$s", Encode(update)), ("$v", update.Version), ("$id", expected.Config.Id.ToString()), ("$old", expected.Status.Version));
             if (command.ExecuteNonQuery() == 0) return;
             changed = true;
-            if (history is not null) AddHistory(db, tx, history);
-            if (evt is null) return;
-            if (history?.Kind != "Trigger")
-                AddHistory(db, tx, new(0, evt.WatchId, evt.Name, evt.Source, "Trigger", evt.Time, evt.Summary, evt.Previous, evt.Current));
+            if (history is not null && history.Kind != "Trigger") AddHistory(db, tx, history);
+            if (evt is null)
+            {
+                if (history?.Kind == "Trigger") AddHistory(db, tx, history);
+                return;
+            }
+            AddHistory(db, tx, new(0, evt.WatchId, evt.Name, evt.Source, "Trigger", evt.Time, evt.Summary, evt.Previous, evt.Current,
+                EventId: evt.Id, Title: evt.Title, Tone: evt.Tone, Link: evt.Link, Destinations: channels));
             foreach (var channel in Enum.GetValues<Channel>().Where(channel => channel != Channel.None && channels.HasFlag(channel)))
             {
                 var delivery = new Delivery(evt.Id, channel, evt, 0, evt.Time);
@@ -197,6 +216,48 @@ public sealed class WatchStore
 
     public void ClearHistory() => Write((db, tx) => Execute(db, tx, "DELETE FROM history"));
 
+    public IReadOnlyList<NotificationRecord> Notifications(int limit = 50) => Read(db =>
+    {
+        using var events = Command(db, null, """
+            SELECT id,row FROM history WHERE json_extract(row,'$.kind')='Trigger' ORDER BY time DESC,id DESC LIMIT $limit
+            """, ("$limit", Math.Clamp(limit, 1, 500)));
+        var history = ReadHistory(events);
+        var ids = Encode(history.Select(record => record.EventId).OfType<Guid>().ToArray());
+        using var deliveries = Command(db, null, """
+            SELECT id,row FROM history
+            WHERE json_extract(row,'$.eventId') IN (SELECT value FROM json_each($ids))
+              AND json_extract(row,'$.kind') IN ('Delivered','Delivery failed')
+            ORDER BY id DESC
+            """, ("$ids", ids));
+        var attempts = ReadHistory(deliveries).ToLookup(row => row.EventId);
+        using var pending = Command(db, null, "SELECT event,channel FROM outbox WHERE event IN (SELECT value FROM json_each($ids))", ("$ids", ids));
+        var masks = new Dictionary<Guid, Channel>();
+        using (var queued = pending.ExecuteReader())
+            while (queued.Read())
+            {
+                var id = Guid.Parse(queued.GetString(0));
+                masks[id] = masks.GetValueOrDefault(id) | (Channel)queued.GetInt32(1);
+            }
+        return history.Select(item =>
+        {
+            if (item.EventId is null) return new NotificationRecord(item, []);
+            return new NotificationRecord(item, attempts[item.EventId].DistinctBy(row => row.Channel).ToArray(),
+                masks.GetValueOrDefault(item.EventId.Value));
+        }).ToArray();
+    });
+
+    public void ClearNotification(HistoryItem item) => Write((db, tx) =>
+    {
+        if (item.EventId is { } eventId)
+            Execute(db, tx, "DELETE FROM history WHERE watch=$watch AND json_extract(row,'$.eventId')=$event",
+                ("$watch", item.WatchId.ToString()), ("$event", eventId.ToString()));
+        else Execute(db, tx, "DELETE FROM history WHERE id=$id", ("$id", item.Id));
+    });
+
+    public void ClearNotificationHistory() => Write((db, tx) => Execute(db, tx, """
+        DELETE FROM history WHERE json_extract(row,'$.kind') IN ('Trigger','Delivered','Delivery failed')
+        """));
+
     public void Trim(DateTimeOffset before) => Write((db, tx) =>
         Execute(db, tx, "DELETE FROM history WHERE time < $time", ("$time", Unix(before))));
 
@@ -226,10 +287,19 @@ public sealed class WatchStore
                     ("$r", Encode(delivery with { Attempts = delivery.Attempts + 1, Next = next })))
                 : Command(db, tx, "DELETE FROM outbox WHERE event=$e AND channel=$c",
                     ("$e", delivery.EventId.ToString()), ("$c", (int)delivery.Channel));
-            if (command.ExecuteNonQuery() != 0)
+            if (command.ExecuteNonQuery() != 0 && HasNotification(db, tx, evt))
                 AddHistory(db, tx, new(0, evt.WatchId, evt.Name, evt.Source, success ? "Delivered" : "Delivery failed",
-                    now, message, null, null, delivery.Channel));
+                    now, message, null, null, delivery.Channel, evt.Id));
         });
+
+    private static bool HasNotification(SqliteConnection db, SqliteTransaction tx, WatchEvent notification)
+    {
+        using var command = Command(db, tx, """
+            SELECT 1 FROM history WHERE watch=$watch AND json_extract(row,'$.kind')='Trigger'
+            AND (json_extract(row,'$.eventId')=$event OR (json_extract(row,'$.eventId') IS NULL AND time=$time)) LIMIT 1
+            """, ("$watch", notification.WatchId.ToString()), ("$event", notification.Id.ToString()), ("$time", Unix(notification.Time)));
+        return command.ExecuteScalar() is not null;
+    }
 
     public T Settings<T>(string key, T fallback) => Read(db =>
     {

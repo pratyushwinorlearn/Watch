@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- Applied translucent glass and high-contrast controls to the compact window, picker, settings, history and island.
+- Added an opt-in Windows launcher that opens Add Watch with Ctrl+Shift+W after WATCH exits.
+- Refreshed the README screenshot and Windows quick-start instructions.
+
+## 0.3.0
+
+- Replaced the dashboard and technical editor with a compact window and a multi-select picker for open tabs and apps.
+- Added a bundled Chrome and Edge extension with native messaging and per-site grants.
+- Added a single phone setup flow. New watches inherit the enabled phone destination.
+- Added event-linked delivery history, exact local detection times and individual history clearing.
+
 ## 0.2.0
 
 - The primary shortcut opens a region and window picker. The adjacent toolbar starts a watch with defaults.

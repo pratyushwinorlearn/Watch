@@ -1,7 +1,4 @@
-using System.Diagnostics;
 using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -19,9 +16,12 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
     private readonly string directory;
     private readonly bool isolated;
     private readonly bool startHidden;
+    private readonly bool startPicker;
     private readonly bool registerTestShortcuts;
+    private readonly string shortcutScope;
+    private readonly SemaphoreSlim shortcutUpdates = new(1, 1);
     private readonly HttpClient http = RemoteSources.Client();
-    private Dashboard? dashboard;
+    private CompactWindow? mainWindow;
     private Island? island;
     private Forms.NotifyIcon? tray;
     private System.Drawing.Icon? trayIcon;
@@ -30,9 +30,6 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
     private FileSubscriptions? subscriptions;
     private NotificationDispatcher? notifications;
     private bool exiting;
-    private bool selecting;
-    private volatile bool previewing;
-    private nint editorHandle;
     private volatile bool locked;
     private DateTimeOffset lastTrim;
     private DateTimeOffset lastSubscriptions;
@@ -42,47 +39,68 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
     public WatchStore Store { get; private set; } = null!;
     public Scheduler Scheduler { get; private set; } = null!;
     public ISecretStore Secrets { get; private set; } = null!;
-    public IWatchDraftProvider Ai { get; private set; } = null!;
+    public BrowserBridge Browser { get; private set; } = null!;
     public AppSettings Preferences { get; private set; } = new();
     public NotificationSettings NotificationPreferences { get; private set; } = new();
     public Ui Palette { get; private set; } = new(false);
     public IReadOnlyList<WatchEntry> Entries { get; private set; } = [];
     public string? ShortcutStatus { get; private set; }
+    public event Action? ShortcutChanged;
     public string? EngineStatus { get; private set; }
     public bool IsExiting => exiting;
     public bool IsolatedProfile => isolated;
     public string DataDirectory => directory;
 
-    private WatchApp(string directory, bool isolated, bool startHidden, bool registerTestShortcuts)
+    private WatchApp(string directory, bool isolated, bool startHidden, bool startPicker, bool registerTestShortcuts)
     {
         this.directory = directory;
         this.isolated = isolated;
         this.startHidden = startHidden;
+        this.startPicker = startPicker;
         this.registerTestShortcuts = registerTestShortcuts;
+        shortcutScope = ShortcutLauncher.Scope(directory);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
     }
 
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && NativeBrowserHost.Recognizes(args[0]))
+            return NativeBrowserHost.Run(args).GetAwaiter().GetResult();
+        if (args.Length == 2 && args[0] == "--open-watch")
+            return NativeBrowserHost.OpenNotification(args[1]).GetAwaiter().GetResult();
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WATCH");
         var index = Array.IndexOf(args, "--data-dir");
         var isolated = index >= 0;
         if (isolated && index + 1 >= args.Length) return 2;
         if (isolated) data = Path.GetFullPath(args[index + 1]);
-        var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(data.ToUpperInvariant())))[..24];
+        if (isolated && args.Contains("--register-test-browser")) { NativeBrowserHost.Register(data, true); return 0; }
+        if (isolated && args.Contains("--unregister-test-browser")) { NativeBrowserHost.Unregister(data, true); return 0; }
+        if (args.Contains(ShortcutLauncher.Mode))
+        {
+            var binding = Array.IndexOf(args, "--binding");
+            if (binding < 0 || binding + 1 >= args.Length) return 2;
+            return ShortcutLauncher.Run(data, isolated, args[binding + 1]);
+        }
+        var identity = ShortcutLauncher.Scope(data);
+        var openPicker = args.Contains(ShortcutLauncher.AddWatch);
         using var mutex = new Mutex(true, "Local\\WATCH-" + identity, out var acquired);
-        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\WATCH-Open-" + identity);
-        if (!acquired) { activate.Set(); return 0; }
+        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ShortcutLauncher.EventName(identity, "Open"));
+        using var add = new EventWaitHandle(false, EventResetMode.AutoReset, ShortcutLauncher.EventName(identity, "Add"));
+        if (!acquired) { (openPicker ? add : activate).Set(); return 0; }
 
         Native.SetCurrentProcessExplicitAppUserModelID(Native.AppId);
-        var app = new WatchApp(data, isolated, !args.Contains("--dashboard"), args.Contains("--register-shortcuts"));
+        var app = new WatchApp(data, isolated, args.Contains("--tray") || openPicker, openPicker, args.Contains("--register-shortcuts"));
         var registration = ThreadPool.RegisterWaitForSingleObject(activate, (_, _) => app.Dispatcher.InvokeAsync(() =>
         {
-            if (app.dashboard is not null) app.ShowDashboard();
+            if (app.mainWindow is not null) app.ShowMain();
+        }), null, -1, false);
+        var addRegistration = ThreadPool.RegisterWaitForSingleObject(add, (_, _) => app.Dispatcher.InvokeAsync(() =>
+        {
+            if (app.mainWindow is not null) app.AddWatch(current: true);
         }), null, -1, false);
         try { return app.Run(); }
-        finally { registration.Unregister(null); }
+        finally { registration.Unregister(null); addRegistration.Unregister(null); }
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -95,21 +113,26 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
             Preferences = Store.Settings("app", new AppSettings());
             NotificationPreferences = Store.Settings("notifications", new NotificationSettings());
             UpdatePalette();
-            Ai = new OpenAiCompatibleProvider(http, Secrets);
-            quickSources = new QuickSources(() => locked || selecting || draggingSelection);
+            Browser = new BrowserBridge(isolated);
+            Browser.Changed += QueueRefresh;
+            Browser.OpenRequested += id => Dispatcher.InvokeAsync(() =>
+            {
+                if (Store.Get(id) is { } entry) Open(entry);
+            });
+            Browser.Start();
+            quickSources = new QuickSources(() => locked || draggingSelection);
             Scheduler = new Scheduler(Store, [
-                new FileSources(), new SystemSources(), new RemoteSources(http, Secrets),
-                new VisualSources(bounds => Native.Covers(island?.Handle ?? 0, bounds) ||
-                    (!previewing && (Native.Covers(dashboard?.Handle ?? 0, bounds) || Native.Covers(editorHandle, bounds))),
-                    () => locked || selecting || draggingSelection, quickSources)
+                new FileSources(), new SystemSources(), new RemoteSources(http, Secrets), Browser,
+                new VisualSources(bounds => Native.Covers(island?.Handle ?? 0, bounds) || Native.Covers(mainWindow?.Handle ?? 0, bounds),
+                    () => locked || draggingSelection, quickSources)
             ]);
             Scheduler.Updated += QueueRefresh;
             Scheduler.Faulted += message => Dispatcher.InvokeAsync(() => { EngineStatus = message; QueueRefresh(); });
             subscriptions = new FileSubscriptions(Scheduler);
             notifications = new NotificationDispatcher(Store, http, Secrets, this, () => NotificationPreferences);
             notifications.Updated += QueueRefresh;
-            dashboard = new Dashboard(this);
-            MainWindow = dashboard;
+            mainWindow = new CompactWindow(this);
+            MainWindow = mainWindow;
             island = new Island(this);
             InstallTray();
             InstallShortcuts();
@@ -119,10 +142,11 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
             SystemEvents.UserPreferenceChanged += UserPreferencesChanged;
             timer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => Tick(), Dispatcher);
             timer.Start();
-            if (!startHidden) ShowDashboard();
+            if (!startHidden) ShowMain();
             island.ApplyVisibility();
             Scheduler.Start();
             notifications.Start();
+            if (startPicker) AddWatch(current: true);
         }
         catch (Exception error)
         {
@@ -153,7 +177,7 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
                 subscriptions?.Synchronize(Entries);
                 lastSubscriptions = DateTimeOffset.UtcNow;
             }
-            dashboard?.UpdateData();
+            mainWindow?.UpdateData();
             island?.UpdateData();
         }
         catch (Exception) { EngineStatus = "WATCH could not read local monitoring data."; }
@@ -183,92 +207,33 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
         if (previous.Theme != value.Theme)
         {
             UpdatePalette();
-            dashboard?.Rebuild();
+            mainWindow?.Rebuild();
         }
+        if (previous.Glass != value.Glass || previous.Theme != value.Theme)
+            foreach (var window in Windows.OfType<GlassWindow>()) window.RefreshGlass();
         if (previous.OpenShortcut != value.OpenShortcut || previous.VisualShortcut != value.VisualShortcut)
-            RegisterShortcuts();
+            _ = ConfigureShortcuts(restartLauncher: previous.OpenShortcut != value.OpenShortcut);
         island?.ApplyPreferences(previous);
-        dashboard?.UpdateFooter();
+        mainWindow?.UpdateFooter();
     }
 
     public void SaveNotificationPreferences(NotificationSettings value)
     {
         Store.Settings("notifications", value, save: true);
         NotificationPreferences = value;
+        mainWindow?.UpdateFooter();
     }
 
-    public void ShowDashboard(string? section = null)
+    public void ShowMain(string? section = null)
     {
-        if (dashboard is null || exiting) return;
-        if (!dashboard.IsVisible) dashboard.Show();
-        if (dashboard.WindowState == WindowState.Minimized) dashboard.WindowState = WindowState.Normal;
-        dashboard.Activate();
-        if (section is not null) dashboard.Navigate(section);
-        else dashboard.UpdateData();
-    }
-
-    public void Edit(WatchConfig? config = null, SourceKind? preferred = null, bool draft = false)
-    {
-        if (exiting || dashboard is null || dashboard.IsEditorOpen) return;
-        ShowDashboard();
-        var editor = new WatchEditor(this, config, preferred, draft);
-        if (!isolated) editor.Owner = dashboard;
-        dashboard.IsEditorOpen = true;
-        editor.SourceInitialized += (_, _) => editorHandle = new WindowInteropHelper(editor).Handle;
-        try { editor.ShowDialog(); }
-        finally { dashboard.IsEditorOpen = false; editorHandle = 0; }
-        if (editor.Saved)
-        {
-            ShowDashboard("All Watches");
-            Refresh(true);
-        }
-    }
-
-    public (CaptureRegion Region, string Signature)? PickRegion(Window editor)
-    {
-        if (selecting) return null;
-        selecting = true;
-        var wasVisible = dashboard?.IsVisible == true;
-        try
-        {
-            editor.Opacity = 0;
-            if (wasVisible) dashboard!.Opacity = 0;
-            island?.Hide();
-            var picker = new RegionPicker { Owner = editor };
-            if (picker.ShowDialog() == true && picker.Selected is { } region)
-                return (region, picker.DisplaySignature);
-            return null;
-        }
-        finally
-        {
-            selecting = false;
-            if (wasVisible) dashboard!.Opacity = 1;
-            editor.Opacity = 1;
-            editor.Activate();
-            island?.ApplyVisibility();
-        }
-    }
-
-    public async Task<Observation> Preview(WatchConfig config, Window editor, CancellationToken token, string? previewSecret)
-    {
-        if (config.Source.Kind != SourceKind.Screen) return await Scheduler.Test(config, token, previewSecret);
-        previewing = true;
-        var wasVisible = dashboard?.IsVisible == true;
-        editor.Opacity = 0;
-        if (wasVisible) dashboard!.Opacity = 0;
-        island?.Hide();
-        try
-        {
-            await Task.Delay(240, token);
-            return await Scheduler.Test(config, token);
-        }
-        finally
-        {
-            previewing = false;
-            if (wasVisible) dashboard!.Opacity = 1;
-            editor.Opacity = 1;
-            island?.ApplyVisibility();
-        }
+        if (mainWindow is null || exiting) return;
+        if (!mainWindow.IsVisible) mainWindow.Show();
+        if (mainWindow.WindowState == WindowState.Minimized) mainWindow.WindowState = WindowState.Normal;
+        mainWindow.Activate();
+        mainWindow.UpdateData();
+        if (section == "Settings") mainWindow.ShowSettings();
+        else if (section == "History") mainWindow.ShowHistory();
+        else if (section == "Browser") mainWindow.ShowBrowser();
     }
 
     public void Pause(Guid id, bool pause)
@@ -299,6 +264,7 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
 
     public void Open(WatchEntry entry)
     {
+        if (BrowserTabTarget.From(entry.Config.Source) is { } tab) { _ = OpenTab(tab); return; }
         if (OpenSelected(entry)) return;
         var config = entry.Config;
         var link = entry.Status.Current?.Link ?? (config.Source.Kind == SourceKind.GitHub
@@ -313,9 +279,9 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
     }
 
     public void ManageIsland() => SavePreferences(Preferences with { ShowIsland = !Preferences.ShowIsland });
-    public bool IslandAllowed => !exiting && !selecting && !previewing && !locked &&
+    public bool IslandAllowed => !exiting && !locked &&
         picker is null && quickToolbar is null && !draggingSelection && Preferences.ShowIsland;
-    public nint DashboardHandle => dashboard?.Handle ?? 0;
+    public nint MainHandle => mainWindow?.Handle ?? 0;
 
     public Task<string> TestNotification(Channel channel) => notifications!.Test(channel, NotificationPreferences);
 
@@ -348,20 +314,20 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
         using var iconResource = GetResourceStream(new Uri("pack://application:,,,/Assets/Watch.ico"))?.Stream;
         trayIcon = iconResource is null ? (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone() : new System.Drawing.Icon(iconResource);
         var menu = new Forms.ContextMenuStrip();
-        Item("Select something to watch", () => _ = SelectQuick());
-        Item("Open dashboard", () => ShowDashboard());
-        Item("Advanced watch", () => Edit());
+        Item("Open WATCH", () => ShowMain());
+        Item("Add Watch", () => AddWatch());
+        Item("Watch a screen region", () => _ = SelectQuick());
         menu.Items.Add(new Forms.ToolStripSeparator());
         Item("Pause all watches", () => PauseAll(true));
         Item("Resume all watches", () => PauseAll(false));
         Item("Stop all watches", () => StopWatch(null));
         Item("Show or hide island", ManageIsland);
-        Item("Settings", () => ShowDashboard("Settings"));
+        Item("Settings", () => ShowMain("Settings"));
         menu.Items.Add(new Forms.ToolStripSeparator());
         Item("Exit WATCH", () => _ = Quit());
         tray = new Forms.NotifyIcon { Icon = trayIcon, Text = "WATCH · Monitor", ContextMenuStrip = menu, Visible = true };
-        tray.DoubleClick += (_, _) => Dispatcher.InvokeAsync(() => ShowDashboard());
-        tray.BalloonTipClicked += (_, _) => Dispatcher.InvokeAsync(() => ShowDashboard("History"));
+        tray.DoubleClick += (_, _) => Dispatcher.InvokeAsync(() => ShowMain());
+        tray.BalloonTipClicked += (_, _) => Dispatcher.InvokeAsync(() => ShowMain("History"));
         void Item(string label, Action action) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(action));
     }
 
@@ -374,22 +340,55 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
             handled = true;
             Dispatcher.InvokeAsync(() =>
             {
-                if (wParam == 1) ShowDashboard();
+                if (wParam == 1) AddWatch(current: true);
                 else if (wParam == 2) _ = SelectQuick();
             });
             return 0;
         });
-        RegisterShortcuts();
+        _ = ConfigureShortcuts();
     }
 
-    private void RegisterShortcuts()
+    public async Task<bool> ConfigureShortcuts(bool? launcherEnabled = null, bool restartLauncher = false)
     {
-        if (messageWindow is null || (isolated && !registerTestShortcuts)) return;
-        Native.UnregisterHotKey(messageWindow.Handle, 1);
-        Native.UnregisterHotKey(messageWindow.Handle, 2);
-        var open = Native.Hotkey(messageWindow.Handle, 1, Preferences.OpenShortcut);
-        var visual = Native.Hotkey(messageWindow.Handle, 2, Preferences.VisualShortcut);
-        ShortcutStatus = open && visual ? null : "One or more shortcuts are invalid or used by another application.";
+        if (messageWindow is null || (isolated && !registerTestShortcuts)) return false;
+        await shortcutUpdates.WaitAsync();
+        try
+        {
+            if (exiting) return false;
+            var handle = messageWindow.Handle;
+            var enabled = !isolated && (launcherEnabled ?? Native.LauncherEnabled());
+            if (!isolated && (launcherEnabled.HasValue || enabled && restartLauncher))
+                Native.SetLauncherStartup(enabled, Preferences.OpenShortcut);
+
+            Native.UnregisterHotKey(handle, 1);
+            Native.UnregisterHotKey(handle, 2);
+            if (!isolated && (launcherEnabled.HasValue || enabled && restartLauncher))
+            {
+                if (!await ShortcutLauncher.Stop(shortcutScope))
+                {
+                    ShortcutStatus = "The existing shortcut launcher did not stop. Try again.";
+                    return false;
+                }
+            }
+            var launcherReady = ShortcutLauncher.IsReady(shortcutScope);
+            if (enabled && !launcherReady) launcherReady = await ShortcutLauncher.Start(shortcutScope, Preferences.OpenShortcut);
+            if (exiting) return false;
+            var open = launcherReady || Native.Hotkey(handle, 1, Preferences.OpenShortcut);
+            var visual = Native.Hotkey(handle, 2, Preferences.VisualShortcut);
+            ShortcutStatus = enabled && !launcherReady ? "The shortcut launcher could not register this key. Try a different shortcut."
+                : open && visual ? null : "One or more shortcuts are invalid or used by another application.";
+            return enabled ? launcherReady : open;
+        }
+        catch (Exception error)
+        {
+            ShortcutStatus = error is ArgumentException ? error.Message : "Windows could not update the WATCH shortcut.";
+            return false;
+        }
+        finally
+        {
+            shortcutUpdates.Release();
+            ShortcutChanged?.Invoke();
+        }
     }
 
     public async Task Quit()
@@ -398,12 +397,13 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
         exiting = true;
         CancelQuickSelection();
         timer?.Stop();
-        dashboard?.Hide();
+        mainWindow?.Hide();
         island?.Hide();
         tray?.Dispose();
         subscriptions?.Dispose();
         if (notifications is not null) await notifications.DisposeAsync();
         await Scheduler.DisposeAsync();
+        await Browser.DisposeAsync();
         Shutdown();
     }
 
@@ -430,7 +430,8 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
     {
         var previous = Palette;
         UpdatePalette();
-        if (Palette.Dark != previous.Dark || Palette.HighContrast != previous.HighContrast) dashboard?.Rebuild();
+        if (Palette.Dark != previous.Dark || Palette.HighContrast != previous.HighContrast) mainWindow?.Rebuild();
+        foreach (var window in Windows.OfType<GlassWindow>()) window.RefreshGlass();
         island?.ApplyPreferences(Preferences with { Theme = "" });
     });
 }

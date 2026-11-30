@@ -1,70 +1,49 @@
 # WATCH
 
-**Stop Checking. Start Watching.**
+WATCH alerts you when something meaningful changes in a selected browser tab or Windows application.
 
-WATCH monitors a selected part of your Windows desktop and alerts you when something changes. It starts in the system tray with a floating island for everyday controls.
+![WATCH showing its translucent glass interface](docs/screenshots/watch-glass.jpg)
 
-![WATCH compact island](docs/screenshots/island.jpg)
-
-## Start a watch
+## Start watching
 
 1. Run `Watch.exe` on Windows 11 x64.
-2. Press **Ctrl + Shift + Alt + W**. Drag over a region or click a window. Press **Esc** to cancel.
-3. Click **Watch this**. WATCH names the watch and takes its first observation as the baseline.
+2. Click **Add Watch** or press **Ctrl + Shift + W**. The shortcut selects the current source when WATCH can identify it.
+3. Select one or more tabs or apps and click **Start Watching**. The first reading sets the baseline.
 
-![WATCH contextual toolbar in a Windows Terminal selection](docs/screenshots/watch-this.jpg)
+Use **Select screen region** in the picker for a specific area. The floating island shows running watches and briefly expands for alerts. Use the main window to open, pause or stop a watch and review notifications with local detection times and channel status.
 
-Leave the instruction box empty to watch for meaningful changes. Supported instructions include:
+In **Settings**, turn on **Keep shortcut available after Exit** to open Add Watch with **Ctrl + Shift + W** even after you quit WATCH from the tray. A small launcher runs in the background and starts at Windows sign-in. Monitoring starts when WATCH opens.
 
-| Instruction | What WATCH looks for |
-| --- | --- |
-| Tell me when this finishes | Recognizable completion text or 100% |
-| Tell me when an error occurs | A visible error line |
-| Tell me when this reaches 100% | A selected number or accessibility progress value |
-| Tell me when “Results published” appears | The quoted text |
-| Tell me when this product becomes available | Recognizable availability text |
-| Tell me when this button becomes clickable | One button whose enabled state is exposed through Windows accessibility |
-| Any change | Ordinary content changes with a lower visual threshold |
+Glass follows the Windows transparency setting. You can also turn it off under **Settings → Advanced → Use glass effects**.
 
-If WATCH can't translate an instruction, the toolbar offers meaningful-change monitoring as an explicit fallback.
+## Connect Chrome or Edge
 
-Click the island to open, pause or stop an individual watch. Use **Stop all** in the island or tray to stop monitoring. Open the dashboard to see history, adjust preferences and use **All Watches → Advanced watch** for detailed configurations.
+1. Extract the full Windows ZIP. In WATCH, open **Settings → Connect Browser** and select **Register connection**.
+2. In Chrome or Edge, open `chrome://extensions` or `edge://extensions`, turn on Developer mode, and select **Load unpacked**. Choose the `browser-extension` folder next to `Watch.exe`. The extension is bundled locally.
+3. Select tabs in WATCH. When a site needs access, open the WATCH extension popup and choose **Allow** for that site.
 
-![WATCH notifying on a real terminal fixture](docs/screenshots/terminal-alert.jpg)
+The extension uses native messaging. It reads only tabs with running watches and site permission. Inactive tabs can be monitored while the browser still runs them. Closed, suspended, discarded and restricted tabs can become unavailable. After a browser restart, reselect tabs from the new session. The extension reads bounded main-frame text, so content in some iframes, canvas elements and custom page components may be inaccessible.
 
-## What WATCH can read
+Register the connection again if you move the portable folder.
 
-| Selection | Automatic monitoring |
-| --- | --- |
-| Windows Terminal and supported consoles | Accessible output when the app exposes suitable text. Otherwise WATCH reads visible text with local OCR. It recognizes some completion and error messages and ignores common command prompt lines, clocks and cursor characters. |
-| An active browser tab | Accessible text and controls when exposed. Other selections use visible pixels and OCR. WATCH can use a recognized address bar to identify the selected page and open it again. |
-| A whole File Explorer window | When Windows exposes the matching local folder, WATCH monitors the folder for stable new files. Otherwise it watches the visible selection. |
-| Other windows | Accessible controls or visible content, attached to the original window when possible. |
-| A selection spanning unrelated windows | Fixed screen coordinates with checks for changes to the display and covering windows. |
-
-Background checks work when a window keeps exposing the selected data through accessibility. OCR and pixel comparison need visible, unobscured content. Minimized windows, inactive browser tabs, protected surfaces and a locked desktop can make a selection unavailable. Terminal completion means text or progress that WATCH can observe. It does not infer the process exit code from pixels. Select a small result area for reliable OCR, especially with dense console output. Windows OCR requires a supported installed language.
-
-The advanced editor retains file, folder, website, REST API, GitHub, system, process, log, training, and direct visual adapters. See the [training example](examples/training_metrics.py) for JSONL metrics. Optional OpenAI-compatible or Ollama drafts are configured in Integrations and used from the advanced editor. The quick flow uses local interpretation.
+Desktop watches use Windows accessibility, selected pixels and local OCR as available. Pixel-based watches need the selected content visible. A terminal completion alert reflects readable output, such as “Build completed,” or a supported progress reading.
 
 ## Connect a phone
 
-1. Open the dashboard and select **Settings → Connect phone**.
-2. For ntfy, install ntfy on the phone, subscribe to an access-controlled topic, and enter the server, topic, and a publishing token in WATCH.
-3. For Telegram, create a bot with BotFather, start the chat with the bot, and enter the bot token and numeric chat ID in WATCH.
-4. Enable and save the destination, then use **Send test notification**. Check the phone separately to confirm arrival.
-5. Use **Send WATCH alerts to my phone** in Settings to control phone delivery. New watches use enabled destinations automatically. The advanced editor provides per-watch overrides.
+Choose **Connect Phone** in WATCH. Configure a private ntfy topic with its publishing token, or choose Telegram and enter the bot token and numeric chat ID. Select **Save and enable**, then **Send test**. The status reports the provider’s response. Check arrival separately on your phone.
 
-Watches and history are stored in `%LOCALAPPDATA%\WATCH`. DPAPI protects provider tokens for the signed-in Windows user. WATCH has no telemetry. Phone messages omit watch names, values and links by default. See [Privacy](PRIVACY.md).
+New watches inherit the enabled destination. Source names and web links are optional. Detected text stays on the desktop by default. The PC must be running and the provider must be reachable.
 
-## Install and build
+## Release and development
 
-Use the portable ZIP or current-user MSI in `artifacts`. The x64 distribution includes the .NET runtime. The MSI adds a Start menu entry and preserves user watch data on uninstall. The artifacts are unsigned, so Windows may show a reputation or publisher warning.
+Use the x64 portable ZIP from `artifacts`. The ZIP includes the .NET runtime and the browser extension. The executable and installer are unsigned. Exit an older WATCH instance before starting the new one so the global shortcut is available.
+
+Watches and history are stored under `%LOCALAPPDATA%\WATCH`. Phone credentials use Windows DPAPI. See [Privacy](PRIVACY.md), [Architecture](ARCHITECTURE.md) and [Verification](PROGRESS.md).
 
 ```powershell
 dotnet build -c Release
 dotnet test -c Release
+node --check browser-extension/worker.js
 ./scripts/package.ps1
 ```
-
-See [Architecture](ARCHITECTURE.md), [Progress](PROGRESS.md) and [Security](SECURITY.md).
 

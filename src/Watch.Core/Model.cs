@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Watch.Core;
 
-public enum SourceKind { Website, File, Folder, GitHub, System, Process, Api, Log, Training, Screen }
+public enum SourceKind { Website, File, Folder, GitHub, System, Process, Api, Log, Training, Screen, BrowserTab }
 public enum RuleKind { Changed, Increased, Decreased, Equals, NotEquals, Greater, AtLeast, Less, AtMost, Contains, NotContains, Regex, Appeared, Disappeared, Completed, Failed, Crossed, PercentChanged }
 [Flags]
 public enum Channel { None = 0, Island = 1, Windows = 2, Sound = 4, Ntfy = 8, Telegram = 16 }
@@ -35,7 +35,7 @@ public sealed record WatchConfig(
         if (Conditions.IsNumeric(Rule.Kind) && !Observation.TryNumber(Rule.Operand, out _))
             throw new ArgumentException("Enter a numeric threshold or percentage.");
         if (Rule.Kind == RuleKind.Regex) _ = Conditions.Pattern(Rule.Operand);
-        if (Source.Kind is SourceKind.Website or SourceKind.Api)
+        if (Source.Kind is SourceKind.Website or SourceKind.Api or SourceKind.BrowserTab)
         {
             var uri = SourceSafety.HttpUri(Source.Target);
             if (Source.Kind == SourceKind.Api && Source.Extra.Length > 0 &&
@@ -55,7 +55,7 @@ public sealed record SourceDefinition(SourceKind Kind, string TargetLabel, strin
     public override string ToString() => Kind switch
     {
         SourceKind.Api => "API endpoint", SourceKind.GitHub => "GitHub", SourceKind.Screen => "Screen region",
-        SourceKind.Training => "Training metrics", SourceKind.Log => "Log file", _ => Kind.ToString()
+        SourceKind.Training => "Training metrics", SourceKind.Log => "Log file", SourceKind.BrowserTab => "Browser tab", _ => Kind.ToString()
     };
 }
 
@@ -72,7 +72,8 @@ public static class SourceCatalog
         new(SourceKind.Api, "Endpoint URL", "JSON path (optional)", "Secret header name (value stored separately)", 5, "Health", "Status", "Response time", "JSON value"),
         new(SourceKind.Log, "Log file path", "Regex (optional, first group used for number)", "", 2, "Last line", "Matches", "Number", "Error", "Completion"),
         new(SourceKind.Training, "Metric file path", "Field or metric name", "", 2, "JSON", "JSONL", "CSV", "Progress"),
-        new(SourceKind.Screen, "Capture region", "", "", 3, "Visual change", "OCR text", "OCR number", QuickRequest.SourceMode)
+        new(SourceKind.Screen, "Capture region", "", "", 3, "Visual change", "OCR text", "OCR number", QuickRequest.SourceMode),
+        new(SourceKind.BrowserTab, "Browser tab", "", "", 4, "Page text")
     ];
 
     public static SourceDefinition For(SourceKind kind) => All.Single(definition => definition.Kind == kind);
@@ -121,7 +122,9 @@ public sealed record WatchEvent(Guid Id, Guid WatchId, string Name, SourceKind S
     DateTimeOffset Time, string Summary, string? Previous, string? Current, string? Link, Priority Priority,
     string? Title = null, EventTone Tone = EventTone.Neutral);
 public sealed record HistoryItem(long Id, Guid WatchId, string Name, SourceKind Source, string Kind, DateTimeOffset Time,
-    string Summary, string? Previous, string? Current, Channel Channel = Channel.None);
+    string Summary, string? Previous, string? Current, Channel Channel = Channel.None, Guid? EventId = null,
+    string? Title = null, EventTone Tone = EventTone.Neutral, string? Link = null, Channel Destinations = Channel.None);
+public sealed record NotificationRecord(HistoryItem Event, IReadOnlyList<HistoryItem> Deliveries, Channel Pending = Channel.None);
 public sealed record Delivery(Guid EventId, Channel Channel, WatchEvent Event, int Attempts, DateTimeOffset Next);
 public sealed record CheckContext(WatchConfig Config, Observation? Previous, string? PreviewSecret = null);
 public interface ISourceAdapter

@@ -1,7 +1,4 @@
 using System.Drawing.Imaging;
-using System.Runtime.InteropServices;
-using System.Windows.Input;
-using System.Windows.Interop;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using Windows.Storage.Streams;
@@ -88,77 +85,3 @@ internal sealed class VisualSources(Func<Drawing.Rectangle, bool> covered, Func<
     public static string Signature(Forms.Screen screen) =>
         $"{screen.DeviceName}|{screen.Bounds.X},{screen.Bounds.Y},{screen.Bounds.Width},{screen.Bounds.Height}";
 }
-
-internal sealed class RegionPicker : Window
-{
-    private readonly Canvas canvas = new();
-    private readonly Border rectangle = new() { BorderBrush = Brushes.White, BorderThickness = new(2), Background = new SolidColorBrush(Color.FromArgb(35, 255, 255, 255)) };
-    private Point? origin;
-    public CaptureRegion? Selected { get; private set; }
-    public string DisplaySignature { get; }
-
-    public RegionPicker()
-    {
-        var screen = Forms.Screen.FromPoint(Forms.Cursor.Position);
-        DisplaySignature = VisualSources.Signature(screen);
-        Title = "Select a region";
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        AllowsTransparency = true;
-        Background = new SolidColorBrush(Color.FromArgb(92, 0, 0, 0));
-        ShowInTaskbar = false;
-        Topmost = true;
-        Cursor = Cursors.Cross;
-        canvas.Background = Brushes.Transparent;
-        canvas.Children.Add(rectangle);
-        var label = new Border
-        {
-            Background = Brushes.Black, CornerRadius = new(6), Padding = new(16, 10, 16, 10), IsHitTestVisible = false,
-            Child = new TextBlock { Text = "Drag around the content to monitor   ·   Esc to cancel", Foreground = Brushes.White, FontSize = 15 }
-        };
-        Canvas.SetTop(label, 24);
-        Canvas.SetLeft(label, 24);
-        canvas.Children.Add(label);
-        Content = canvas;
-        SourceInitialized += (_, _) =>
-        {
-            var bounds = screen.Bounds;
-            var handle = new WindowInteropHelper(this).Handle;
-            Native.Region(handle, bounds.X, bounds.Y, bounds.Width, bounds.Height);
-            Native.Exclude(handle);
-        };
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
-        MouseLeftButtonDown += (_, e) =>
-        {
-            origin = e.GetPosition(canvas);
-            _ = CaptureMouse();
-        };
-        MouseMove += (_, e) =>
-        {
-            if (origin is not { } start) return;
-            var point = e.GetPosition(canvas);
-            Canvas.SetLeft(rectangle, Math.Min(start.X, point.X));
-            Canvas.SetTop(rectangle, Math.Min(start.Y, point.Y));
-            rectangle.Width = Math.Abs(point.X - start.X);
-            rectangle.Height = Math.Abs(point.Y - start.Y);
-        };
-        MouseLeftButtonUp += (_, e) =>
-        {
-            if (origin is not { } start) return;
-            var position = e.GetPosition(canvas);
-            origin = null;
-            ReleaseMouseCapture();
-            var first = canvas.PointToScreen(start);
-            var last = canvas.PointToScreen(position);
-            var x = (int)Math.Min(first.X, last.X);
-            var y = (int)Math.Min(first.Y, last.Y);
-            var region = Drawing.Rectangle.Intersect(screen.Bounds, new Drawing.Rectangle(x, y,
-                (int)Math.Abs(first.X - last.X), (int)Math.Abs(first.Y - last.Y)));
-            if (region.Width is < 8 or > 2560 || region.Height is < 8 or > 1600) return;
-            Selected = new(region.X, region.Y, region.Width, region.Height);
-            DialogResult = true;
-        };
-    }
-}
-

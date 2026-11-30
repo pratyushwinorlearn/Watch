@@ -1,26 +1,29 @@
 # WATCH progress
 
-## 0.2.0 selection-first release
+## 0.4.0 glass interface and shortcut launcher
 
-- The primary shortcut and New watch actions open the picker and adjacent Watch this toolbar. New watches infer a name, selected source, check cadence and notification destinations. Advanced watch creation remains available in the dashboard.
-- The resolver uses window-relative coordinates and Windows accessibility where possible. It falls back to bounded OCR and perceptual comparison, detects covering windows, and uses native folder monitoring when an entire File Explorer window can be resolved to a local folder.
-- Optional instructions run locally. The default ignores common visual noise, classifies observed terminal lines, coalesces updates, and slows down stable checks. The dashboard shows the current and last distinct values.
-- The island shows real alerts and provides open, pause, resume, stop and stop-all actions. Phone destinations are configured once and applied to new watches when enabled.
+- Replaced the flat window surfaces with tinted, per-pixel transparency. Checked the compact window and Add Watch picker over a visible Windows test backdrop. The README screenshot shows the actual app with sample watches and notifications.
+- Verified that Ctrl+Shift+W opened Add Watch from the freshly extracted ZIP with only the launcher running. A second press reopened the picker in the same WATCH process. The launcher was exercised in an isolated profile. Windows sign-in and the startup registry setting were left untouched during testing.
+- The release build completed with zero warnings and errors. All 66 .NET tests passed, and both browser extension scripts passed Node syntax checks. The self-contained executable, portable ZIP and MSI matched their SHA-256 checksums. Removed the 0.1.0, 0.2.0 and 0.3.0 packages from `artifacts`.
 
-## Verified on Windows 11 x64
+## 0.3.0 compact notification manager
 
-- Release build completed with zero warnings and zero errors. All 61 automated tests passed. The NuGet audit reported no vulnerable packages from its configured sources.
-- Ctrl+Shift+Alt+W opened the actual picker. A drag over Windows Terminal produced the contextual toolbar with the correct application name. Clicking Watch this with an empty instruction started OCR monitoring. Unchanged output stayed quiet. The fixture's completion text and a subsequent error each triggered an island event.
-- A region in a Chrome page served from loopback used Windows accessibility. The page changed while Notepad was foreground and WATCH recorded the trigger and delivered it to the island. A covered OCR terminal became unavailable and generated no false trigger.
-- The final portable ZIP was extracted to a new directory and its executable matched the published SHA-256. The extracted app restored both watches, monitored another Chrome update and preserved the previous text in the trigger. The final app was also used to dismiss an alert, expand the island, pause and resume Chrome, and stop both watches. Both stopped states persisted.
-- A whole-window click selected the Chrome fixture and showed the toolbar. Escape dismissed it without creating a watch.
-- The final portable executable used 5.97% of one logical core during a 12-second steady-state sample on a 16-logical-processor machine, with one accessibility watch and one blocked OCR watch. Working set was 350.7 MiB and private memory was 174.9 MiB. This describes the measured window and workload.
-- Release artifacts are under `artifacts`. The 0.2.0 executable, portable ZIP and MSI match `SHA256SUMS.txt`. The executable is unsigned.
+- Replaced the dashboard and Create Watch forms with the compact watch list, source picker, phone connection, settings and chronological history.
+- Added a bundled Chromium extension, native host registration and same-user named pipe transport.
+- Preserved the existing SQLite database, scheduler, source adapters, DPAPI and phone providers.
+- Release build completed with zero warnings and errors. All 66 automated tests passed. The extension scripts passed Node syntax checks and the NuGet audit reported no known vulnerable packages from its configured sources.
 
-## Remaining verification
+## Live Windows verification
 
-- Exercise physical mixed-DPI displays and window movement across monitors. Exercise the File Explorer resolver on representative local directories and Explorer tab arrangements.
-- Run a normal-profile Windows toast activation smoke test and an MSI installation and uninstall test. The isolated UI profile verified island and sound delivery. An MSI build and checksum verification were completed.
-- Verify real phone delivery only after the user supplies and authorizes an ntfy or Telegram destination. The provider protocol and errors were exercised with mocked HTTP.
-- Accessibility coverage varies by application. Pixel fallback needs visible content. Terminal process exit codes and inactive browser tabs are outside the quick watch's visibility.
+1. **Browser selection and alerts.** The compact window opened the Add Watch list with actual titles and Chrome icons. Selecting two tabs and pressing Start Watching created two watches. The first reads established baselines. Both inactive Chrome-for-Testing tabs generated island alerts when their text changed with Notepad in front. The unselected tab generated no alert. The fixture's hidden text and password input value were excluded from stored observations. Open returned to the exact Alpha tab.
+2. **Terminal and phone.** The picker added the Windows Terminal window without a form. After skipping scrollbar accessibility labels and taking an OCR baseline, observable completion output generated a completion alert. Connect Phone saved mock credentials through the actual Windows UI. The new terminal watch inherited ntfy and published through a localhost fixture. The mock payload omitted the raw terminal output.
+3. **History and restart.** The UI displayed both browser notification times with seconds in the machine's local timezone. The exact executable extracted from the final ZIP restored all three watches and their prior history. After reconnecting to the same browser session, it delivered another inactive-tab alert. Closing the test browser changed both tab watches to unavailable.
+4. **Shortcut and ordinary creation.** The installed older WATCH held Ctrl+Shift+W. An alternate shortcut in the isolated profile opened the new picker from Notepad and preselected that foreground window. All ordinary creation paths in the new build use the picker or region selection. The old form is removed.
+5. **Release integrity.** The win-x64 portable ZIP was extracted and launched. The ZIP includes the executable and bundled extension. The shipped manifest has no pregranted host permissions. The standalone executable, ZIP and MSI match `artifacts/SHA256SUMS.txt`.
+
+## Remaining checks
+
+- Install the bundled extension manually into a regular Chrome or Edge profile and exercise the browser's interactive site-access prompt. The live test used a fresh Chrome-for-Testing profile whose extension copy was granted only the loopback fixture site.
+- Exercise Windows notification display and toast Open in a normal profile. The isolated UI profile verified island and local publishing only. The installer was built and hash-checked without installing over the existing WATCH.
+- Use authorized credentials to test a real phone endpoint. Local ntfy was verified through the actual setup and scheduler. Telegram transport is covered by mocked tests.
 

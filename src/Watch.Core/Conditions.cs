@@ -75,7 +75,7 @@ public static class Conditions
         var latched = match && (trigger || baselineOnly || (!distinct && old.Latched));
         var pending = match && (!mature || (distinct && cooldown));
         var stableChecks = sameValue && !pending ? Math.Min(4, old.StableChecks + 1) : 0;
-        var interval = config.Source.Kind == SourceKind.Screen && config.Source.Mode == QuickRequest.SourceMode &&
+        var interval = (config.Source.Kind == SourceKind.BrowserTab || config.Source.Kind == SourceKind.Screen && config.Source.Mode == QuickRequest.SourceMode) &&
             config.Rule is { Kind: RuleKind.Changed, Samples: > 1 } && !pending
             ? Math.Max(config.IntervalSeconds, 4 + stableChecks) : config.IntervalSeconds;
         return (old with
@@ -103,7 +103,7 @@ public static class Conditions
         var backoff = failures <= config.Retries
             ? Math.Min(3600, config.IntervalSeconds * Math.Pow(2, failures))
             : Math.Max(60, config.IntervalSeconds);
-        if (config.Source.Kind == SourceKind.Screen && config.Source.Mode == QuickRequest.SourceMode && error.Unavailable)
+        if ((config.Source.Kind == SourceKind.BrowserTab || config.Source.Kind == SourceKind.Screen && config.Source.Mode == QuickRequest.SourceMode) && error.Unavailable)
             backoff = Math.Clamp(3 + failures * 2, 5, 21);
         return old with
         {

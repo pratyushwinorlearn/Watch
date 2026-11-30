@@ -70,6 +70,8 @@ internal static class DesktopTargets
     public static DesktopWindow? At(IReadOnlyList<DesktopWindow> windows, Drawing.Point point) =>
         windows.FirstOrDefault(window => IsPickable(window) && window.Bounds.Contains(point));
 
+    public static nint Foreground() => GetForegroundWindow();
+
     public static bool IsPickable(DesktopWindow window) =>
         !window.Minimised && !window.Overlay && window.ProcessId != OwnProcess && window.Title.Length > 0
         && window.ClassName is not ("Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd");
@@ -186,6 +188,8 @@ internal static class DesktopTargets
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint handle, out Rect rect);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint handle, int command);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint handle);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(nint handle);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint handle, out uint process);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint handle, StringBuilder name, int length);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint handle, StringBuilder text, int length);
