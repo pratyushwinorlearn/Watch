@@ -19,11 +19,35 @@ internal static class Native
     private const int NoMove = 0x0002;
     private const int NoZOrder = 0x0004;
 
+    public static bool Glass(nint window, bool dark, bool enabled)
+    {
+        TitleTheme(window, dark, caption: false);
+        var round = 2;
+        _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
+        var backdrop = enabled && Transparency ? 3 : 1;
+        var frame = new Margins { Left = backdrop == 3 ? -1 : 0 };
+        if (DwmExtendFrameIntoClientArea(window, ref frame) != 0) return false;
+        return DwmSetWindowAttribute(window, 38, ref backdrop, sizeof(int)) == 0 && backdrop == 3;
+    }
+
     public static bool Transparency => !SystemParameters.HighContrast &&
         !Equals(Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency", 1), 0);
 
     public static bool SystemDark => Equals(Registry.GetValue(
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1), 0);
+
+    public static void TitleTheme(nint window, bool dark, bool caption = true)
+    {
+        var immersive = dark && !SystemParameters.HighContrast ? 1 : 0;
+        _ = DwmSetWindowAttribute(window, 20, ref immersive, sizeof(int));
+        if (!caption || SystemParameters.HighContrast) return;
+        var background = dark ? 0x001B1B1B : 0x00F7F7F7;
+        var foreground = dark ? 0x00F5F5F5 : 0x00101010;
+        var border = dark ? 0x00333333 : 0x00DFDFDF;
+        _ = DwmSetWindowAttribute(window, 34, ref border, sizeof(int));
+        _ = DwmSetWindowAttribute(window, 35, ref background, sizeof(int));
+        _ = DwmSetWindowAttribute(window, 36, ref foreground, sizeof(int));
+    }
 
     public static void Position(nint window, int left, int top) =>
         SetWindowPos(window, 0, left, top, 0, 0, NoActivate | NoResize | NoZOrder);
@@ -242,5 +266,7 @@ internal static class Native
     [DllImport("user32.dll")] private static extern bool CloseDesktop(nint desktop);
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(nint window, int id);
+    [StructLayout(LayoutKind.Sequential)] private struct Margins { public int Left, Right, Top, Bottom; }
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(nint window, ref Margins margins);
 }
-

@@ -9,7 +9,7 @@ namespace Watch.Desktop;
 internal sealed class Island : Window
 {
     private readonly WatchApp app;
-    private readonly Border frame = new() { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14) };
+    private readonly Border frame = new() { BorderThickness = new Thickness(1) };
     private readonly StackPanel surface = new();
     private readonly ContentControl summary = new();
     private readonly StackPanel body = new();
@@ -21,6 +21,7 @@ internal sealed class Island : Window
     private DateTimeOffset startedUntil;
     private int grouped;
     private bool expanded;
+    private bool glass;
     private bool dragging;
     private Point? dragStart;
     private DateTimeOffset collapseAt;
@@ -39,7 +40,6 @@ internal sealed class Island : Window
         Height = 42;
         MinWidth = 148;
         WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
         ShowInTaskbar = app.IsolatedProfile;
@@ -100,8 +100,15 @@ internal sealed class Island : Window
 
     private void ApplyMaterial()
     {
-        var tint = (byte)Math.Round(170 + Math.Clamp(app.Preferences.Tint, .15, .75) * 68);
-        GlassSurface.Apply(frame, Ui, app.Preferences.Glass, tint);
+        glass = Native.Glass(Handle, Ui.Dark, app.Preferences.Glass);
+        if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget is { } composition)
+            composition.BackgroundColor = glass ? Colors.Transparent : Ui.Dark ? Color.FromRgb(25, 25, 25) : Colors.WhiteSmoke;
+        var tint = (byte)Math.Round(Math.Clamp(app.Preferences.Tint, .15, .75) * 255);
+        var value = Ui.Dark ? (byte)16 : (byte)255;
+        frame.Background = glass ? new SolidColorBrush(Color.FromArgb(tint, value, value, value)) : Ui.Panel;
+        frame.BorderBrush = glass
+            ? new SolidColorBrush(Ui.Dark ? Color.FromArgb(65, 255, 255, 255) : Color.FromArgb(35, 0, 0, 0))
+            : Ui.Line;
     }
 
     public void ApplyVisibility()

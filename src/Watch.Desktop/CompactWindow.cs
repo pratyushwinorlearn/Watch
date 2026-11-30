@@ -4,7 +4,7 @@ using System.Windows.Media.Imaging;
 
 namespace Watch.Desktop;
 
-internal sealed class CompactWindow : GlassWindow
+internal sealed class CompactWindow : WatchWindow
 {
     private readonly WatchApp app;
     private StackPanel active = new();
@@ -52,8 +52,8 @@ internal sealed class CompactWindow : GlassWindow
         header.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         var brand = Ui.Horizontal();
-        var mark = new Border { Width = 37, Height = 37, CornerRadius = new(11), Background = Ui.Rail, BorderBrush = Ui.StrongLine,
-            BorderThickness = new Thickness(1), Child = Ui.Icon("eye", 22, Ui.Ink) };
+        var mark = new Border { Width = 37, Height = 37, CornerRadius = new(7), Background = Ui.Ink,
+            Child = Ui.Icon("eye", 22, Ui.Canvas) };
         brand.Children.Add(mark);
         Ui.Add(brand, Ui.Text("WATCH", 22, bold: true), 10);
         Ui.Cell(header, brand, 0);
@@ -93,7 +93,7 @@ internal sealed class CompactWindow : GlassWindow
         recent = new StackPanel();
         content.Children.Add(recent);
         root.Children.Add(Ui.Scroll(content));
-        Present(root, minimize: true);
+        Content = root;
         UpdateData();
     }
 
@@ -205,7 +205,7 @@ internal sealed class CompactWindow : GlassWindow
 
     public void ShowHistory()
     {
-        var history = new GlassWindow(app) { Title = "WATCH History", Width = 540, Height = 600,
+        var history = new WatchWindow(app) { Title = "WATCH History", Width = 540, Height = 600,
             MinWidth = 460, MinHeight = 435, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var root = new DockPanel { Margin = new Thickness(20) };
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
@@ -240,7 +240,7 @@ internal sealed class CompactWindow : GlassWindow
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
         root.Children.Add(Ui.Scroll(list));
-        history.Present(root);
+        history.Content = root;
         Draw();
         if (child is not null) { child.Activate(); return; }
         refreshHistory = Draw;

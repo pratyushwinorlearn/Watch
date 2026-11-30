@@ -1,5 +1,10 @@
 # WATCH progress
 
+## 0.4.1 compact appearance restored
+
+- Restored opaque compact windows and the earlier Windows acrylic for the island and region toolbar. The shortcut launcher remains available in Settings.
+- Checked the restored Windows UI and captured it for the README. The release build completed with zero warnings and errors, and all 66 tests passed.
+
 ## 0.4.0 glass interface and shortcut launcher
 
 - Replaced the flat window surfaces with tinted, per-pixel transparency. Checked the compact window and Add Watch picker over a visible Windows test backdrop. The README screenshot shows the actual app with sample watches and notifications.

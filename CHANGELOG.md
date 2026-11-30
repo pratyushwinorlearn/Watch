@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Restored the compact UI with solid surfaces and native title bars.
+- Kept the opt-in Ctrl+Shift+W launcher.
+
 ## 0.4.0
 
 - Applied translucent glass and high-contrast controls to the compact window, picker, settings, history and island.

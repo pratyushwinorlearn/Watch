@@ -112,7 +112,7 @@ internal sealed partial class WatchApp
     }
 }
 
-internal sealed class SourcePicker : GlassWindow
+internal sealed class SourcePicker : WatchWindow
 {
     private readonly WatchApp app;
     private readonly Ui ui;
@@ -164,7 +164,7 @@ internal sealed class SourcePicker : GlassWindow
         DockPanel.SetDock(foot, Dock.Bottom);
         root.Children.Add(foot);
         root.Children.Add(Ui.Scroll(list));
-        Present(root);
+        Content = root;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { Close(); e.Handled = true; }

@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="WATCH" Manufacturer="WATCH" Version="0.4.0"
+  <Package Name="WATCH" Manufacturer="WATCH" Version="0.4.1"
            UpgradeCode="17FE0E86-F3C6-4C85-AAB8-3DADFD4818DE" Scope="perUser">
     <SummaryInformation Description="WATCH desktop monitoring" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of WATCH is already installed." />

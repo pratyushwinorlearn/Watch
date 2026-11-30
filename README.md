@@ -2,7 +2,7 @@
 
 WATCH alerts you when something meaningful changes in a selected browser tab or Windows application.
 
-![WATCH showing its translucent glass interface](docs/screenshots/watch-glass.jpg)
+![WATCH showing its compact watch list and recent notifications](docs/screenshots/watch-compact.jpg)
 
 ## Start watching
 
@@ -13,8 +13,6 @@ WATCH alerts you when something meaningful changes in a selected browser tab or 
 Use **Select screen region** in the picker for a specific area. The floating island shows running watches and briefly expands for alerts. Use the main window to open, pause or stop a watch and review notifications with local detection times and channel status.
 
 In **Settings**, turn on **Keep shortcut available after Exit** to open Add Watch with **Ctrl + Shift + W** even after you quit WATCH from the tray. A small launcher runs in the background and starts at Windows sign-in. Monitoring starts when WATCH opens.
-
-Glass follows the Windows transparency setting. You can also turn it off under **Settings → Advanced → Use glass effects**.
 
 ## Connect Chrome or Edge
 

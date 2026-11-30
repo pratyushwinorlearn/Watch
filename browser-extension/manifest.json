@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "WATCH Browser Connection",
   "description": "Connects selected browser tabs to the local WATCH application.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5PVaUfENKu7Pdesz3xotQNR/LeHN1wK0+u3HjgeTXMLtPOvBWNBQ9e4/GQfLAX9hJIU/rv8fDnRvCmh/86Os5MmOcrLv+JnU8lxFYdrw6rp5vTlTvy4KPKJtFzt9Tl+0rCM7bspBGyQO7aJJBvC2B9ibJZrW2Wid7MSkPtXgqueWJ05JTgGSj7bcUdSu8EJV9pT31DcPztdnE7YIXiSSVz1/5ynSdOyquOnZqYuXVY5pI9O77KULz9Bk0qUZihsHfrCGOZLslIWG61zy12wwjyxtBQ8ReauAG3Lubh7O+BAexZaUQ8GhMjs314zrpJTjL2ZSqU/D9LKf2YQ5YbjWmQIDAQAB",
   "permissions": ["nativeMessaging", "tabs", "scripting", "storage", "alarms"],
   "optional_host_permissions": ["https://*/*", "http://*/*"],

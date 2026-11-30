@@ -209,8 +209,8 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
             UpdatePalette();
             mainWindow?.Rebuild();
         }
-        if (previous.Glass != value.Glass || previous.Theme != value.Theme)
-            foreach (var window in Windows.OfType<GlassWindow>()) window.RefreshGlass();
+        if (previous.Theme != value.Theme)
+            foreach (var window in Windows.OfType<WatchWindow>()) window.RefreshTheme();
         if (previous.OpenShortcut != value.OpenShortcut || previous.VisualShortcut != value.VisualShortcut)
             _ = ConfigureShortcuts(restartLauncher: previous.OpenShortcut != value.OpenShortcut);
         island?.ApplyPreferences(previous);
@@ -431,7 +431,7 @@ internal sealed partial class WatchApp : Application, IDesktopNotifications
         var previous = Palette;
         UpdatePalette();
         if (Palette.Dark != previous.Dark || Palette.HighContrast != previous.HighContrast) mainWindow?.Rebuild();
-        foreach (var window in Windows.OfType<GlassWindow>()) window.RefreshGlass();
+        foreach (var window in Windows.OfType<WatchWindow>()) window.RefreshTheme();
         island?.ApplyPreferences(Preferences with { Theme = "" });
     });
 }

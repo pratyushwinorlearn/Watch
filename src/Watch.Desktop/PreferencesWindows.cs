@@ -1,6 +1,6 @@
 namespace Watch.Desktop;
 
-internal sealed class SettingsWindow : GlassWindow
+internal sealed class SettingsWindow : WatchWindow
 {
     public SettingsWindow(WatchApp app) : base(app)
     {
@@ -53,7 +53,7 @@ internal sealed class SettingsWindow : GlassWindow
             app.Refresh();
         }, ghost: true));
         panel.Children.Add(privacy);
-        Present(Ui.Scroll(panel));
+        Content = Ui.Scroll(panel);
 
         theme.SelectionChanged += (_, _) => app.SavePreferences(app.Preferences with { Theme = (string)theme.SelectedItem });
         overlay.Click += (_, _) => app.SavePreferences(app.Preferences with { ShowIsland = overlay.IsChecked == true });
@@ -111,7 +111,7 @@ internal sealed class SettingsWindow : GlassWindow
     internal static Channel With(Channel current, Channel flag, bool enabled) => enabled ? current | flag : current & ~flag;
 }
 
-internal sealed class BrowserSetupWindow : GlassWindow
+internal sealed class BrowserSetupWindow : WatchWindow
 {
     public BrowserSetupWindow(WatchApp app) : base(app)
     {
@@ -149,7 +149,7 @@ internal sealed class BrowserSetupWindow : GlassWindow
         Ui.Add(actions, register, 0, 0, 8);
         actions.Children.Add(ui.Button("Open folder", () => app.OpenSource(app.ExtensionFolder, SourceKind.Folder), "folder", ghost: true));
         Ui.Add(panel, actions, 0, 10);
-        Present(Ui.Scroll(panel));
+        Content = Ui.Scroll(panel);
         void Update() => Dispatcher.InvokeAsync(() =>
         {
             status.Text = Connection();
@@ -161,7 +161,7 @@ internal sealed class BrowserSetupWindow : GlassWindow
     }
 }
 
-internal sealed class PhoneWindow : GlassWindow
+internal sealed class PhoneWindow : WatchWindow
 {
     private readonly WatchApp app;
     private readonly Ui ui;
@@ -224,7 +224,7 @@ internal sealed class PhoneWindow : GlassWindow
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
         root.Children.Add(Ui.Scroll(panel));
-        Present(root);
+        Content = root;
     }
 
     private Channel Selected => provider.SelectedItem as string == "Telegram" ? Channel.Telegram : Channel.Ntfy;

@@ -1,4 +1,4 @@
-WATCH 0.4.0
+WATCH 0.4.1
 
 Run Watch.exe on Windows 11 x64 and choose Add Watch. Select one or more
 applications or connected browser tabs, then choose Start Watching.
@@ -7,7 +7,7 @@ from the same picker.
 
 In Settings, enable Keep shortcut available after Exit to let Ctrl+Shift+W
 open the picker after you quit WATCH from the tray. The launcher starts
-at Windows sign-in. Glass follows the Windows transparency setting.
+at Windows sign-in.
 
 Connect Chrome or Edge under Settings > Connect Browser. Register the
 local connection. In chrome://extensions or edge://extensions, use

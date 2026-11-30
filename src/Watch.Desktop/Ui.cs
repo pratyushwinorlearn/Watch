@@ -63,14 +63,13 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public bool Dark { get; } = dark;
     public bool HighContrast { get; } = highContrast;
     public Brush Canvas { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#151515" : "#FFFFFF");
-    public Brush Rail { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#13D7F2FC" : "#30FFFFFF");
-    public Brush Inset { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#36242E34" : "#59FFFFFF");
+    public Brush Rail { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#1B1B1B" : "#F7F7F6");
     public Brush Panel { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#202020" : "#FAFAF9");
     public Brush Ink { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#F5F5F5" : "#101010");
-    public Brush Muted { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#CAD3D7" : "#485359");
-    public Brush Line { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#35E6F7FF" : "#2E233A43");
-    public Brush StrongLine { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#68DCEDF2" : "#5F384E56");
-    public Brush Hover { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#29E6F7FF" : "#80FFFFFF");
+    public Brush Muted { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#AAAAAA" : "#5E5E5C");
+    public Brush Line { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#333333" : "#E7E7E4");
+    public Brush StrongLine { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#565656" : "#CECECA");
+    public Brush Hover { get; } = highContrast ? SystemColors.WindowBrush : Paint(dark ? "#2C2C2C" : "#EDEDEB");
     public Brush Success { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#22C55E" : "#16783A");
     public Brush Failure { get; } = highContrast ? SystemColors.WindowTextBrush : Paint(dark ? "#EF4444" : "#B42324");
     public static FontFamily Font { get; } = new("Segoe UI Variable Text, Segoe UI");
@@ -106,7 +105,6 @@ internal sealed class Ui(bool dark, bool highContrast = false)
             "right" => "M9,5 L16,12 L9,19",
             "down" => "M5,9 L12,16 L19,9",
             "close" => "M6,6 L18,18 M18,6 L6,18",
-            "minimize" => "M5,15 H19",
             "file" => "M6,3 H15 L20,8 V21 H6 Z M14,3 V9 H20 M9,13 H17 M9,16 H17",
             "globe" => "M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 M3,12 H21 M12,3 C7,8 7,16 12,21 C17,16 17,8 12,3",
             "display" => "M3,4 H21 V17 H3 Z M8,21 H16 M12,17 V21",
@@ -134,7 +132,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
         var button = new Button
         {
             FontFamily = Font, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = foreground,
-            Background = primary ? Ink : selected ? Hover : ghost ? Brushes.Transparent : Inset,
+            Background = primary ? Ink : selected ? Hover : ghost ? Brushes.Transparent : Canvas,
             BorderBrush = primary || selected || ghost ? Brushes.Transparent : StrongLine,
             BorderThickness = new Thickness(1), Padding = new Thickness(onlyIcon ? 7 : 12, 6, onlyIcon ? 7 : 12, 6),
             MinHeight = 34, Cursor = Cursors.Hand,
@@ -160,7 +158,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
         frame.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         frame.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
+        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
         presenter.SetBinding(FrameworkElement.MarginProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         presenter.SetBinding(FrameworkElement.HorizontalAlignmentProperty, new System.Windows.Data.Binding("HorizontalContentAlignment") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
@@ -184,7 +182,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public TextBox Input(string label, string text = "")
     {
         var field = new TextBox { Text = text, Padding = new(10, 6, 10, 6), MinHeight = 34,
-            FontFamily = Font, FontSize = 13, Background = Inset, Foreground = Ink, CaretBrush = Ink,
+            FontFamily = Font, FontSize = 13, Background = Canvas, Foreground = Ink, CaretBrush = Ink,
             BorderBrush = StrongLine, VerticalContentAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(field, label);
         return field;
@@ -193,7 +191,7 @@ internal sealed class Ui(bool dark, bool highContrast = false)
     public PasswordBox Password(string label)
     {
         var field = new PasswordBox { Padding = new(10, 6, 10, 6), MinHeight = 34, FontFamily = Font, FontSize = 13,
-            Background = Inset, Foreground = Ink, CaretBrush = Ink, BorderBrush = StrongLine };
+            Background = Canvas, Foreground = Ink, CaretBrush = Ink, BorderBrush = StrongLine };
         AutomationProperties.SetName(field, label);
         return field;
     }

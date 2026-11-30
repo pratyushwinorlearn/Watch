@@ -24,7 +24,6 @@ internal sealed class QuickToolbar : Window
         this.create = create;
         Title = "WATCH This";
         WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = app.IsolatedProfile;
         ShowActivated = true;
@@ -34,7 +33,7 @@ internal sealed class QuickToolbar : Window
         Width = 415;
         SizeToContent = SizeToContent.Height;
         UseLayoutRounding = true;
-        frame = new Border { Padding = new(10, 9, 10, 9), BorderThickness = new(1), CornerRadius = new(12) };
+        frame = new Border { Padding = new(10, 9, 10, 9), BorderThickness = new(1) };
         var root = new StackPanel();
         var actions = new Grid();
         actions.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -70,7 +69,12 @@ internal sealed class QuickToolbar : Window
         {
             var handle = new WindowInteropHelper(this).Handle;
             if (!app.IsolatedProfile) Native.Exclude(handle);
-            GlassSurface.Apply(frame, Ui, app.Preferences.Glass);
+            var glass = Native.Glass(handle, Ui.Dark, app.Preferences.Glass);
+            if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget is { } composition)
+                composition.BackgroundColor = glass ? Colors.Transparent : Ui.Dark ? Color.FromRgb(25, 25, 25) : Colors.WhiteSmoke;
+            var tint = Ui.Dark ? Color.FromArgb(138, 16, 16, 16) : Color.FromArgb(145, 255, 255, 255);
+            frame.Background = glass ? new SolidColorBrush(tint) : Ui.Canvas;
+            frame.BorderBrush = glass ? Ui.StrongLine : Ui.Line;
             PositionWindow();
         };
         Loaded += (_, _) => { PositionWindow(); watch.Focus(); };
